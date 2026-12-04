@@ -17,22 +17,17 @@
         "label": "main",
         "title": "Plume",
         "url": "index.html",
-        "width": 540,
-        "height": 720,
-        "minWidth": 420,
-        "minHeight": 440,
+        "width": 960,
+        "height": 540,
+        "minWidth": 800,
+        "minHeight": 450,
         "visible": false,
         "center": true,
-        "transparent": true,
+        "transparent": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "windowEffects": {
-          "effects": [
-            "sidebar"
-          ],
-          "state": "followsWindowActiveState",
-          "radius": 12
-        }
+        "theme": "Dark",
+        "backgroundColor": "#0a0a0b"
       }
     ],
     "security": {

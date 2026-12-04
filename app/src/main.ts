@@ -39,11 +39,25 @@ const panelOpen = $<HTMLButtonElement>("settings-open");
 const shortcutBtn = $<HTMLButtonElement>("shortcut");
 const shortcutError = $<HTMLParagraphElement>("shortcut-error");
 const timingsSummary = $<HTMLElement>("timings-summary");
+const timingsPanel = $<HTMLElement>("timings-panel");
+const timingsOpen = $<HTMLButtonElement>("timings-open");
 
 // La fenêtre est cachée, pas détruite : on garde la dernière dictée pour
 // pouvoir basculer entre texte final, texte nettoyé et transcription brute
 // sans redemander quoi que ce soit au cœur de l'app.
 let last: DictationResult | null = null;
+
+// Historique de la session, du plus récent au plus ancien. Le cœur de l'app ne
+// garde que la dernière dictée : la liste vit ici, en mémoire, et disparaît
+// avec l'app — rien n'est écrit sur disque.
+type Entry = { id: number; at: Date; result: DictationResult };
+const HISTORY_MAX = 200;
+const history: Entry[] = [];
+let nextId = 1;
+let selectedId: number | null = null;
+const historyList = $<HTMLOListElement>("history-list");
+const historyEmpty = $<HTMLElement>("history-empty");
+const historyCount = $<HTMLElement>("history-count");
 // Commande du sidecar de reformulation, relue à chaque instantané : elle décide
 // si la case « Reformuler » a un sens.
 let llmCommand = "";
@@ -117,9 +131,12 @@ function renderResult(result: DictationResult) {
     const key = dd.dataset.k as keyof DictationResult["timings"];
     dd.textContent = `${result.timings[key]} ms`;
   }
-  // Le détail par étape est replié : le résumé doit suffire au coup d'œil.
+  // Le détail vit dans un panneau ; l'infobulle du chronomètre donne le total
+  // au survol, sans rien ouvrir.
   const seconds = (result.timings.total_ms / 1000).toFixed(2).replace(".", ",");
-  timingsSummary.textContent = `${seconds} s · ${result.word_count} mots`;
+  const summary = `${seconds} s · ${result.word_count} mots`;
+  timingsSummary.textContent = summary;
+  timingsOpen.title = `Latence : ${summary}`;
 
   const steps = [injectionLabel(result.injection)];
   if (result.reformatted) steps.push("Reformulé et vérifié.");
@@ -130,6 +147,64 @@ function renderResult(result: DictationResult) {
   meta.textContent =
     `${result.word_count} mots · profil ${result.profile} · ${result.audio_secs.toFixed(1)} s ` +
     `enregistrées dont ${result.voiced_secs.toFixed(1)} s de parole`;
+}
+
+// Deux instantanés successifs renvoient le même objet sérialisé : on reconnaît
+// une dictée déjà vue à son contenu et à ses mesures.
+const sameResult = (a: DictationResult, b: DictationResult) =>
+  a.text === b.text &&
+  a.raw_text === b.raw_text &&
+  a.audio_secs === b.audio_secs &&
+  a.timings.total_ms === b.timings.total_ms;
+
+const clock = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+function renderHistory() {
+  historyCount.textContent = String(history.length);
+  historyEmpty.hidden = history.length > 0;
+  historyList.replaceChildren(
+    ...history.map((entry) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "history-item";
+      btn.setAttribute("aria-current", String(entry.id === selectedId));
+
+      const meta = document.createElement("span");
+      meta.className = "history-meta";
+      const time = document.createElement("time");
+      time.dateTime = entry.at.toISOString();
+      time.textContent = clock.format(entry.at);
+      const detail = document.createElement("span");
+      detail.textContent = `${entry.result.profile} · ${entry.result.word_count} mots`;
+      meta.append(time, detail);
+
+      const preview = document.createElement("span");
+      preview.className = "history-text";
+      preview.textContent = entry.result.text.trim() || "(dictée vide)";
+
+      btn.append(meta, preview);
+      btn.addEventListener("click", () => select(entry));
+      li.append(btn);
+      return li;
+    }),
+  );
+}
+
+function select(entry: Entry) {
+  selectedId = entry.id;
+  renderResult(entry.result);
+  renderHistory();
+}
+
+// Ajoute une dictée en tête et l'affiche, sauf si c'est la même que la
+// précédente (instantané relu au retour de la fenêtre).
+function record(result: DictationResult) {
+  if (history.length && sameResult(history[0].result, result)) return;
+  const entry = { id: nextId++, at: new Date(), result };
+  history.unshift(entry);
+  history.length = Math.min(history.length, HISTORY_MAX);
+  select(entry);
 }
 
 // Les modificateurs s'écrivent comme partout sur macOS ; la touche principale
@@ -226,7 +301,9 @@ async function refresh() {
   // L'autorisation ne sert que si on essaie vraiment de coller.
   accessibilityHelp.hidden = snap.accessibility || !snap.options.injection_enabled;
 
-  if (snap.last_result) renderResult(snap.last_result);
+  // Une dictée faite fenêtre fermée arrive ici ; une déjà connue ne change pas
+  // la sélection en cours dans l'historique.
+  if (snap.last_result) record(snap.last_result);
   const how =
     snap.settings.mode === "push_to_talk"
       ? "maintenez"
@@ -249,26 +326,39 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-opt]")) {
   });
 }
 
-function openPanel() {
-  panel.hidden = false;
-  panelOpen.setAttribute("aria-expanded", "true");
-  $<HTMLButtonElement>("settings-close").focus();
+// Deux panneaux par-dessus la fenêtre (réglages, latence), un seul ouvert à
+// la fois. Chacun est relié au bouton de l'en-tête qui l'ouvre.
+type Panel = { el: HTMLElement; opener: HTMLButtonElement; close: HTMLButtonElement };
+const panels: Panel[] = [
+  { el: panel, opener: panelOpen, close: $<HTMLButtonElement>("settings-close") },
+  { el: timingsPanel, opener: $<HTMLButtonElement>("timings-open"), close: $<HTMLButtonElement>("timings-close") },
+];
+
+function openPanel(p: Panel) {
+  for (const other of panels) if (other !== p && !other.el.hidden) closePanel(other, false);
+  p.el.hidden = false;
+  p.opener.setAttribute("aria-expanded", "true");
+  p.close.focus();
 }
 
-function closePanel() {
-  // Quitter le panneau en pleine capture laisserait l'app sans raccourci.
-  if (capturing) void endCapture(null);
-  panel.hidden = true;
-  panelOpen.setAttribute("aria-expanded", "false");
-  panelOpen.focus();
+function closePanel(p: Panel, refocus = true) {
+  // Quitter les réglages en pleine capture laisserait l'app sans raccourci.
+  if (p.el === panel && capturing) void endCapture(null);
+  p.el.hidden = true;
+  p.opener.setAttribute("aria-expanded", "false");
+  if (refocus) p.opener.focus();
 }
 
-panelOpen.addEventListener("click", openPanel);
-$<HTMLButtonElement>("settings-close").addEventListener("click", closePanel);
-panel.querySelector("[data-close]")!.addEventListener("click", closePanel);
+for (const p of panels) {
+  p.opener.addEventListener("click", () => (p.el.hidden ? openPanel(p) : closePanel(p)));
+  p.close.addEventListener("click", () => closePanel(p));
+  p.el.querySelector("[data-close]")!.addEventListener("click", () => closePanel(p));
+}
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !panel.hidden && !capturing) closePanel();
+  if (e.key !== "Escape" || capturing) return;
+  const open = panels.find((p) => !p.el.hidden);
+  if (open) closePanel(open);
 });
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "CapsLock"]);
@@ -355,7 +445,7 @@ copy.addEventListener("click", async () => {
 
 await listen<DictationResult>(EVT_RESULT, (e) => {
   renderError(null);
-  renderResult(e.payload);
+  record(e.payload);
 });
 await listen<StateEvent>(EVT_STATE, () => {
   // L'état du modèle, une option ou une erreur a pu changer : on relit

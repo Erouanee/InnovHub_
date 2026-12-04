@@ -143,6 +143,34 @@
       <a href="#fonctionnement" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Fonctionnement</a>
       <a href="#lexique" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Lexique</a>
       <a href="#faq" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">FAQ</a>
+      <!-- Langue du site : seul le français existe. L'anglais et l'espagnol
+           sont annoncés mais désactivés, en attendant les traductions. -->
+      <details id="lang" class="relative">
+        <summary class="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100" aria-label="Langue du site : français">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9M12 3C9.4 5.6 8.2 8.6 8.2 12s1.2 6.4 3.8 9"/></svg>
+          <span>FR</span>
+        </summary>
+        <ul class="absolute right-0 top-full mt-2 w-52 rounded-xl border border-[#27272a] bg-[#141416] p-1 text-[13px] shadow-2xl shadow-black/50" aria-label="Langues">
+          <li>
+            <span class="flex items-center justify-between rounded-lg px-3 py-2 text-zinc-100" lang="fr" aria-current="true">
+              Français
+              <svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.4 5.6 10.4 11.5 3.6"/></svg>
+            </span>
+          </li>
+          <li>
+            <span class="flex items-center justify-between rounded-lg px-3 py-2 text-zinc-600" lang="en" aria-disabled="true">
+              English
+              <span class="rounded-md bg-white/5 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500" lang="fr">Bientôt</span>
+            </span>
+          </li>
+          <li>
+            <span class="flex items-center justify-between rounded-lg px-3 py-2 text-zinc-600" lang="es" aria-disabled="true">
+              Español
+              <span class="rounded-md bg-white/5 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500" lang="fr">Bientôt</span>
+            </span>
+          </li>
+        </ul>
+      </details>
       <a href="#telecharger" class="ml-1 inline-flex items-center gap-1.5 rounded-xl border border-[#3f3f46] px-3 py-1.5 text-[13px] font-medium text-zinc-100 transition-colors hover:border-zinc-400 hover:bg-white/5">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
         <span class="hidden sm:inline">Télécharger pour Mac</span><span class="sm:hidden">Mac</span>
@@ -417,6 +445,13 @@
         </details>
         <details class="group py-5">
           <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Quelles langues Plume comprend-il ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Le français pour l'instant : la ponctuation dictée, la typographie et les lexiques sont réglés pour lui. L'anglais et l'espagnol arrivent bientôt, pour la dictée comme pour l'interface.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
             Quand pourrai-je l'installer ?
             <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
           </summary>
@@ -573,6 +608,18 @@
     watched.forEach((el) => el && io.observe(el));
   }
   setPill("demo");
+
+  // Menu des langues : se referme au clic ailleurs et sur Échap.
+  const lang = document.getElementById("lang");
+  document.addEventListener("click", (e) => {
+    if (lang.open && !lang.contains(e.target)) lang.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && lang.open) {
+      lang.open = false;
+      lang.querySelector("summary").focus();
+    }
+  });
 </script>
 </body>
 </html>

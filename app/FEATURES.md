@@ -238,13 +238,17 @@ Le détail qui fait la différence entre une démo et un outil qu'on garde.
 |---|---|---|
 | MIN-38 | Trois vues du même texte : final, nettoyé, brut — on voit ce que chaque étape a fait | ✅ |
 | MIN-39 | Bouton « Copier » | ✅ |
-| MIN-40 | Panneau de latences dépliable, étape par étape | ✅ |
+| MIN-40 | Latence étape par étape dans un panneau ouvert par le chronomètre de l'en-tête ; l'infobulle du bouton donne le total sans rien ouvrir | ✅ |
 | MIN-41 | Badge d'état du modèle (chargé, manquant, en erreur) avec le chemin attendu | ✅ |
 | MIN-42 | Encarts contextuels : modèle absent, autorisation manquante, erreur de dictée | ✅ |
 | MIN-43 | Détail des écarts de fidélité, entité par entité | ✅ |
 | MIN-44 | Sélecteur de profil et bascules dans la fenêtre, synchronisés avec la barre des menus | ✅ |
 | MIN-45 | La fenêtre ne s'ouvre jamais d'elle-même après une dictée réussie : elle vole le focus. Seul un **échec** de collage l'ouvre, et une seule fois par session | ✅ |
-| MIN-62 | Tous les réglages derrière une roue dentée, groupés en Dictée / Nettoyage / Reformulation ; la fenêtre ne traite plus que de la dernière dictée | ✅ |
+| MIN-62 | Tous les réglages derrière une roue dentée, groupés en Dictée / Nettoyage / Reformulation / Langue | ✅ |
+| MIN-66 | Section « Langue » dans les réglages : français actif, anglais et espagnol affichés « Bientôt » et désactivés (aucun effet pour l'instant) | 🟡 |
+| MIN-67 | Icônes de l'interface tirées de Bootstrap Icons (MIT) : plume du logo, chronomètre, roue dentée, croix, chevrons, coche | ✅ |
+| MIN-68 | Direction artistique de la landing page : thème sombre unique, filets zinc, accent blanc ; Instrument Serif (marque, titres, texte dicté), Inter (interface), JetBrains Mono (mesures, états, raccourcis). Polices embarquées, aucun chargement externe | ✅ |
+| MIN-69 | Fenêtre en 16:9 (960×540) : dictée à gauche sur toute la hauteur, historique de la session à droite (heure, profil, mots, aperçu) ; un clic réaffiche une dictée passée. Historique en mémoire seule, effacé à la fermeture. Réglages et latence s'ouvrent en tiroir à droite | ✅ |
 | MIN-46 | Pastille transparente, traversée par la souris, toujours ouverte — seul son contenu change | ✅ |
 | MIN-47 | CSP stricte dans les deux fenêtres : aucune ressource externe chargeable | ✅ |
 
@@ -322,11 +326,29 @@ Base de départ pour les prochaines fonctionnalités.
 | TODO-06 | Détection de l'application active pour choisir le profil tout seul (Mail → `email_pro`) | ⬜ |
 | TODO-07 | Table `profile_by_app` dans les réglages | ⬜ |
 | TODO-08 | Interface de réglages complète : raccourci, micro, gestion des modèles | ⬜ |
+| TODO-15 | Anglais et espagnol, déjà annoncés « Bientôt » dans les réglages et sur le site (voir détail ci-dessous) | ⬜ |
 
 **Contrainte connue :** `NSWorkspace.frontmostApplication` est l'API évidente et
 c'est un piège — appelée hors du thread principal, elle **fige** l'application au
 lieu d'échouer (tentative déjà faite et annulée). Deux voies sûres :
 `CGWindowListCopyWindowInfo` ou `AppHandle::run_on_main_thread`.
+
+**Ce qu'il faudra pour TODO-15.** La langue touche toute la chaîne, pas seulement
+l'affichage :
+
+- `transcription.language` (`settings.rs`) est déjà un code ISO 639-1 validé, mais
+  le modèle installé doit être multilingue (pas une variante `.en`).
+- Ponctuation dictée (`punctuation.rs`) et hésitations : tables de mots propres à
+  chaque langue (« comma », « coma »…), avec leurs propres gardes anti-faux-positifs.
+- Typographie : l'espace insécable avant `; : ! ?` est française ; l'option
+  `french_spacing` doit s'effacer hors français.
+- Lexiques des profils (`profiles.rs`) et vérification de fidélité (`fidelity.rs` :
+  négations, nombres écrits en lettres) à décliner par langue.
+- Interface : sortir les textes de `index.html` / `main.ts` et du menu de la barre
+  (`tray.rs`) dans des fichiers de traduction, puis activer les boutons radio
+  `name="lang"` déjà présents dans les réglages.
+- Site : versions `/en/` et `/es/` de `webApp/index.html`, puis activer le menu
+  des langues de la barre de navigation.
 
 ### Phase 5 — mesurer et distribuer
 

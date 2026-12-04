@@ -1,72 +1,64 @@
 /* Plume — feuille de style de la fenêtre principale.
  *
- * La fenêtre est translucide (vibrancy « sidebar », voir tauri.conf.json) :
- * aucune surface ne doit être opaque, sinon le matériau disparaît. On pose
- * seulement un voile (`--scrim`) qui stabilise le contraste quand le fond
- * d'écran est clair ou chargé, et qui sert de secours si l'effet n'est pas
- * disponible. */
+ * Même direction artistique que la landing page (webApp/index.html) :
+ * monochrome sombre assumé, un seul thème. Toute la couleur est portée par le
+ * blanc (bouton principal, interrupteurs, coches) ; le reste vit entre
+ * #0A0A0B et #A1A1AA. Trois voix typographiques :
+ *   - Instrument Serif pour la marque, les titres et le texte dicté ;
+ *   - Inter pour l'interface ;
+ *   - JetBrains Mono pour les mesures, les états et les raccourcis.
+ * Les polices sont embarquées dans le bundle (ci-dessous) : la CSP interdit
+ * tout chargement externe et l'app n'a pas de code réseau. */
+
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/instrument-serif/latin-400.css";
+@import "@fontsource/instrument-serif/latin-400-italic.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --fg: #1d1d1f;
-  --fg-2: rgba(60, 60, 67, 0.62);
-  --fg-3: rgba(60, 60, 67, 0.34);
-  --sep: rgba(0, 0, 0, 0.08);
+  /* Fonds, du plus profond au plus haut. */
+  --bg: #0a0a0b;
+  --well: #111113;
+  --raised: #141416;
+  --surface: #18181b;
 
-  --scrim: rgba(246, 246, 249, 0.70);
-  --card: rgba(255, 255, 255, 0.66);
-  --card-line: rgba(0, 0, 0, 0.07);
-  --field: rgba(255, 255, 255, 0.72);
-  --shadow: 0 1px 1px rgba(0, 0, 0, 0.04), 0 6px 18px rgba(0, 0, 0, 0.06);
+  /* Filets. */
+  --line: #27272a;
+  --line-2: #3f3f46;
 
-  --accent: #007aff;
-  --on-accent: #ffffff;
-  --btn: rgba(255, 255, 255, 0.86);
-  --btn-hover: rgba(255, 255, 255, 1);
-  --switch-off: rgba(120, 120, 128, 0.26);
-  --seg-bg: rgba(120, 120, 128, 0.12);
-  --seg-on: #ffffff;
+  /* Texte : zinc-50, 300, 400, 500, 600. */
+  --fg: #fafafa;
+  --fg-1: #d4d4d8;
+  --fg-2: #a1a1aa;
+  --fg-3: #71717a;
+  --fg-4: #52525b;
 
-  --ok: #1d9a4e;
-  --warn-fg: #8a5300;
-  --warn-bg: rgba(255, 184, 61, 0.18);
-  --warn-line: rgba(197, 128, 0, 0.22);
-  --err-fg: #b42318;
-  --err-bg: rgba(255, 69, 58, 0.12);
-  --err-line: rgba(180, 35, 24, 0.2);
+  /* Accent : le blanc. */
+  --cta: #ffffff;
+  --cta-hover: #e4e4e7;
+  --on-cta: #09090b;
 
-  --radius: 12px;
-}
+  /* États : sourds, pour ne pas casser le monochrome. */
+  --ok: #4ade80;
+  --rec: #ef4444;
+  --warn-fg: #fcd34d;
+  --warn-bg: rgba(245, 158, 11, 0.06);
+  --warn-line: rgba(245, 158, 11, 0.24);
+  --err-fg: #fca5a5;
+  --err-bg: rgba(239, 68, 68, 0.07);
+  --err-line: rgba(239, 68, 68, 0.26);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #f5f5f7;
-    --fg-2: rgba(235, 235, 245, 0.58);
-    --fg-3: rgba(235, 235, 245, 0.32);
-    --sep: rgba(255, 255, 255, 0.1);
+  --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-    --scrim: rgba(22, 22, 25, 0.56);
-    --card: rgba(128, 128, 140, 0.20);
-    --card-line: rgba(255, 255, 255, 0.08);
-    --field: rgba(0, 0, 0, 0.22);
-    --shadow: 0 1px 1px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.22);
-
-    --accent: #0a84ff;
-    --btn: rgba(128, 128, 140, 0.26);
-    --btn-hover: rgba(128, 128, 140, 0.38);
-    --switch-off: rgba(120, 120, 128, 0.36);
-    --seg-bg: rgba(120, 120, 128, 0.22);
-    --seg-on: rgba(128, 128, 140, 0.52);
-
-    --ok: #30d158;
-    --warn-fg: #ffd08a;
-    --warn-bg: rgba(255, 159, 10, 0.16);
-    --warn-line: rgba(255, 159, 10, 0.24);
-    --err-fg: #ff9a92;
-    --err-bg: rgba(255, 69, 58, 0.16);
-    --err-line: rgba(255, 69, 58, 0.26);
-  }
+  --radius: 16px;
+  --radius-sm: 10px;
 }
 
 * {
@@ -83,32 +75,70 @@ body {
   flex-direction: column;
   margin: 0;
   overflow: hidden;
-  background: var(--scrim);
+  background-color: var(--bg);
+  /* Halo au-dessus de l'en-tête, puis grain très léger : les mêmes que la
+     landing page, à l'échelle d'une fenêtre. */
+  background-image:
+    radial-gradient(ellipse 36rem 18rem at 50% -5rem, rgba(255, 255, 255, 0.06), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
   color: var(--fg);
-  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  letter-spacing: -0.003em;
+  font: 13px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
 }
 
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* ── Mise en page 16:9 ──────────────────────────────────────────────────── */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  flex: 1;
+  min-height: 0;
+}
+
+.main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 /* ── Bandeau de titre et marque ─────────────────────────────────────────── */
 
+/* Les pastilles macOS flottent sur ce bandeau (barre de titre en overlay) :
+   le haut est réservé, la marque passe dessous. */
 .chrome {
   flex: none;
-  padding: 34px 20px 14px;
+  padding: 36px 20px 16px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.8);
 }
 
 .mark svg {
   display: block;
-  border-radius: 7px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
 .brand-text {
@@ -116,30 +146,38 @@ body {
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  line-height: 1.25;
+  gap: 3px;
 }
 
 .brand-name {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-family: var(--serif);
+  font-size: 25px;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
 }
 
 .brand-tag {
-  font-size: 11.5px;
-  color: var(--fg-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-3);
 }
 
+/* État du modèle : une étiquette mono à filet, comme les pastilles sous la
+   démo de la landing page. */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex: none;
-  padding: 3px 10px 3px 8px;
-  border-radius: 999px;
-  background: var(--seg-bg);
-  font-size: 11.5px;
-  font-weight: 500;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.2;
   color: var(--fg-2);
 }
 
@@ -148,23 +186,25 @@ body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--fg-3);
+  background: var(--fg-4);
 }
 
 .badge[data-status="ready"] {
-  color: var(--fg);
+  color: var(--fg-1);
 }
 
 .badge[data-status="ready"]::before {
   background: var(--ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 60%, transparent);
 }
 
 .badge[data-status="missing"]::before,
 .badge[data-status="failed"]::before {
-  background: #ff453a;
+  background: var(--rec);
 }
 
 .badge[data-status="loading"]::before {
+  background: var(--fg-2);
   animation: breathe 1.4s ease-in-out infinite;
 }
 
@@ -177,34 +217,50 @@ body {
 /* ── Corps défilant ─────────────────────────────────────────────────────── */
 
 .sheet {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 20px 20px;
+  padding: 4px 20px 16px;
 }
 
-.sheet::-webkit-scrollbar {
+/* La dictée occupe toute la hauteur libre : pas de vide sous la carte. */
+.sheet > .sect {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 16px;
+}
+
+.sheet > .sect > .card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 170px;
+}
+
+.sheet::-webkit-scrollbar,
+.panel-body::-webkit-scrollbar {
   width: 13px;
 }
 
-.sheet::-webkit-scrollbar-track {
+.sheet::-webkit-scrollbar-track,
+.panel-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.sheet::-webkit-scrollbar-thumb {
-  background: rgba(120, 120, 128, 0.38);
+.sheet::-webkit-scrollbar-thumb,
+.panel-body::-webkit-scrollbar-thumb {
+  background: var(--line-2);
   background-clip: content-box;
   border: 4px solid transparent;
   border-radius: 999px;
 }
 
-.sheet::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 120, 128, 0.58);
-  background-clip: content-box;
-}
-
 .sect {
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .sect-head {
@@ -212,61 +268,68 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
-h2 {
-  margin: 0 0 8px 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg-2);
-  letter-spacing: 0;
+/* Sur-titres : capitales espacées, comme « Fonctionnement » ou « Lexique »
+   sur la landing page. */
+h2,
+.panel-body h3 {
+  margin: 0 0 10px 2px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-3);
 }
 
 .sect-head h2 {
-  margin: 0 0 0 3px;
+  margin: 0 0 0 2px;
 }
 
 /* ── Cartes ─────────────────────────────────────────────────────────────── */
 
 .card {
-  border: 0.5px solid var(--card-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow);
+  background: var(--surface);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7);
 }
 
 .card.pad {
-  padding: 10px;
+  padding: 12px;
 }
 
-/* ── Zone de texte ──────────────────────────────────────────────────────── */
+/* ── Texte dicté ────────────────────────────────────────────────────────── */
 
+/* Le texte écrit est en serif, comme « Ce qui s'écrit dans votre app » dans
+   la démo : c'est le seul endroit où la page parle avec votre voix. */
 textarea {
   display: block;
   width: 100%;
-  min-height: 136px;
-  padding: 11px 13px;
-  border: 0.5px solid var(--card-line);
-  border-radius: 9px;
-  background: var(--field);
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--well);
   color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.55;
-  resize: vertical;
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.4;
+  resize: none;
   -webkit-user-select: text;
   user-select: text;
 }
 
 textarea::placeholder {
-  color: var(--fg-3);
+  color: var(--fg-4);
+  font-style: italic;
 }
 
 textarea:focus-visible {
   outline: none;
-  border-color: transparent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  border-color: var(--line-2);
 }
 
 .transcript-foot {
@@ -274,63 +337,78 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 4px 2px;
+  padding: 12px 2px 0;
 }
 
 .transcript-foot .note {
-  margin: 0;
   flex: 1;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-3);
 }
 
 /* ── Boutons ────────────────────────────────────────────────────────────── */
 
+/* Par défaut : bouton secondaire à filet, comme « Télécharger pour Mac »
+   dans la barre de navigation. */
 button {
   flex: none;
   appearance: none;
-  padding: 4px 12px;
-  border: 0.5px solid var(--card-line);
-  border-radius: 7px;
-  background: var(--btn);
+  padding: 6px 13px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--fg);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.06);
   cursor: default;
-  transition: background 120ms ease;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease,
+    transform 100ms ease;
 }
 
 button:hover:not(:disabled) {
-  background: var(--btn-hover);
+  border-color: var(--fg-2);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 button:active:not(:disabled) {
-  filter: brightness(0.94);
+  transform: scale(0.98);
 }
 
 button:disabled {
-  color: var(--fg-3);
-  box-shadow: none;
+  border-color: var(--line);
+  color: var(--fg-4);
 }
 
-button.primary {
+/* Bouton principal : plein blanc, la seule couleur de l'interface. « Copier »
+   le devient dès qu'il y a quelque chose à copier. */
+button.primary:not(:disabled),
+#copy:not(:disabled) {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--cta);
+  color: var(--on-cta);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 30px rgba(255, 255, 255, 0.06);
 }
 
-button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
+button.primary:not(:disabled):hover,
+#copy:not(:disabled):hover {
+  border-color: transparent;
+  background: var(--cta-hover);
 }
 
 /* ── Contrôle segmenté (version du texte) ───────────────────────────────── */
 
+/* Mêmes onglets que la démo de la landing page (Médical, Email pro…). */
 .segmented {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
-  background: var(--seg-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
 }
 
 .segmented input {
@@ -343,23 +421,31 @@ button.primary:hover:not(:disabled) {
   padding: 3px 11px;
   border-radius: 6px;
   font-size: 12px;
-  font-weight: 500;
   color: var(--fg-2);
   cursor: default;
   transition: background 140ms ease, color 140ms ease;
 }
 
-.segmented input:checked + label {
-  background: var(--seg-on);
+.segmented label:hover {
   color: var(--fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.segmented input:checked + label {
+  background: var(--line);
+  color: var(--fg);
 }
 
 .segmented input:focus-visible + label {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
 }
 
 /* ── Liste de réglages ──────────────────────────────────────────────────── */
+
+.list {
+  overflow: hidden;
+  box-shadow: none;
+}
 
 .list > .row {
   position: relative;
@@ -367,18 +453,13 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 40px;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 7px 14px 7px 16px;
+  font-size: 13px;
 }
 
-.list > .row + .row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 14px;
-  right: 0;
-  height: 0.5px;
-  background: var(--sep);
+.list > .row + .row {
+  border-top: 1px solid var(--line);
 }
 
 .list > .row > label {
@@ -388,27 +469,78 @@ button.primary:hover:not(:disabled) {
 
 /* Réglage sans effet : grisé plutôt que masqué, pour qu'il reste explicable. */
 .list > .row.disabled > label {
+  color: var(--fg-4);
+}
+
+/* ── Choix exclusif (langue) ────────────────────────────────────────────── */
+
+.list > .row.choice {
+  cursor: default;
+}
+
+/* Le bouton radio reste dans le DOM pour le clavier et les lecteurs
+   d'écran ; seule la coche est visible. */
+.list > .row.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list > .row.choice .tick {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--fg);
+  visibility: hidden;
+}
+
+.list > .row.choice:has(input:checked) .tick {
+  visibility: visible;
+}
+
+.list > .row.choice:has(input:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: -3px;
+}
+
+.list > .row.choice.disabled > span:first-child {
+  color: var(--fg-4);
+}
+
+/* Même étiquette « Bientôt » que sur la landing page. */
+.soon {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--fg-3);
 }
 
 /* ── Interrupteur ───────────────────────────────────────────────────────── */
 
+/* Allumé : piste blanche, bouton noir. Éteint : piste à filet. */
 .switch {
   position: relative;
   flex: none;
   width: 38px;
-  height: 23px;
+  height: 22px;
+  border: 1px solid var(--line-2);
   border-radius: 999px;
-  background: var(--switch-off);
-  transition: background 180ms ease;
+  background: var(--bg);
+  transition: background 180ms ease, border-color 180ms ease;
 }
 
 .switch:has(input:checked) {
-  background: var(--accent);
+  border-color: var(--cta);
+  background: var(--cta);
 }
 
 .switch:has(input:disabled) {
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .switch input {
@@ -421,29 +553,26 @@ button.primary:hover:not(:disabled) {
   cursor: default;
 }
 
-.switch input:disabled {
-  cursor: default;
-}
-
 .knob {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.28);
-  transition: transform 180ms cubic-bezier(0.32, 0.9, 0.3, 1);
+  background: var(--fg-3);
+  transition: transform 180ms cubic-bezier(0.32, 0.9, 0.3, 1), background 180ms ease;
   pointer-events: none;
 }
 
 .switch:has(input:checked) .knob {
-  transform: translateX(15px);
+  background: var(--on-cta);
+  transform: translateX(16px);
 }
 
 .switch:has(input:focus-visible) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 /* ── Menu local (profil) ────────────────────────────────────────────────── */
@@ -459,122 +588,95 @@ button.primary:hover:not(:disabled) {
 .pop select {
   appearance: none;
   width: 100%;
-  padding: 4px 26px 4px 10px;
-  border: 0.5px solid var(--card-line);
-  border-radius: 7px;
-  background: var(--btn);
+  padding: 5px 28px 5px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--bg);
   color: var(--fg);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 500;
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.06);
   text-overflow: ellipsis;
   cursor: default;
+  transition: border-color 140ms ease;
 }
 
 .pop select:hover {
-  background: var(--btn-hover);
+  border-color: var(--fg-2);
 }
 
 .pop .chev {
   position: absolute;
-  right: 8px;
-  width: 10px;
-  height: 16px;
-  color: var(--fg-2);
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  color: var(--fg-3);
   pointer-events: none;
 }
 
-/* ── Panneau repliable (latence) ────────────────────────────────────────── */
+/* ── Latence (panneau du chronomètre) ───────────────────────────────────── */
 
-.details summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 14px;
-  list-style: none;
-  cursor: default;
-}
-
-.details summary::-webkit-details-marker {
-  display: none;
-}
-
-.details summary::marker {
-  content: "";
-}
-
-.disclosure {
-  flex: none;
-  width: 8px;
-  height: 12px;
-  color: var(--fg-3);
-  transition: transform 180ms ease;
-}
-
-.details[open] .disclosure {
-  transform: rotate(90deg);
-}
-
-.sum-title {
-  flex: 1;
-  font-weight: 500;
-}
-
-.sum-value {
-  color: var(--fg-2);
+.lat-total {
+  margin: 2px 2px 14px;
+  font-family: var(--serif);
+  font-size: 30px;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
-.details-body {
-  padding: 2px 14px 14px;
-  border-top: 0.5px solid var(--sep);
-  margin-top: -1px;
-  padding-top: 13px;
-}
-
+/* Grille à filets d'un pixel, comme les étapes de « Fonctionnement » : six
+   étapes sur trois colonnes, le total sur toute la largeur. */
 .timings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
   margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--line);
 }
 
 .timings div {
-  padding: 7px 9px;
-  border-radius: 8px;
-  background: var(--seg-bg);
+  padding: 10px 12px;
+  background: #0f0f11;
 }
 
 .timings dt {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--fg-2);
 }
 
 .timings dd {
-  margin: 2px 0 0;
-  font-size: 14px;
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-1);
   font-variant-numeric: tabular-nums;
 }
 
-.timings .total dd {
-  font-weight: 600;
+.timings .total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  background: var(--surface);
 }
 
-.details-body .note {
-  margin: 10px 0 0;
+.timings .total dd {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 500;
 }
 
 /* ── Encarts ────────────────────────────────────────────────────────────── */
 
 .callout {
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border: 0.5px solid;
-  border-radius: var(--radius);
+  margin: 0 0 16px;
+  padding: 13px 15px;
+  border: 1px solid;
+  border-radius: 12px;
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .callout p {
@@ -587,15 +689,16 @@ button.primary:hover:not(:disabled) {
 
 .callout-title {
   font-weight: 600;
+  color: var(--fg);
 }
 
 .callout-actions {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .callout .note {
   color: inherit;
-  opacity: 0.78;
+  opacity: 0.75;
 }
 
 .warn {
@@ -620,14 +723,15 @@ button.primary:hover:not(:disabled) {
 }
 
 #fidelity li {
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-size: 11.5px;
 }
 
 /* ── Divers ─────────────────────────────────────────────────────────────── */
 
 pre,
 code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--mono);
   font-size: 11.5px;
   overflow-wrap: anywhere;
   -webkit-user-select: text;
@@ -636,58 +740,95 @@ code {
 
 pre {
   margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(120, 120, 128, 0.16);
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--fg-1);
 }
 
 .note {
   color: var(--fg-2);
-  font-size: 11.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hint {
-  margin: 8px 3px 0;
-}
-
-footer {
-  padding-top: 14px;
-  border-top: 0.5px solid var(--sep);
-}
-
-footer p {
-  margin: 0 3px;
-}
-
-footer p + p {
-  margin-top: 6px;
+  margin: 10px 2px 0;
   color: var(--fg-3);
 }
 
-/* ── Bouton d'icône (roue dentée, fermeture) ────────────────────────────── */
+/* Pied sur une ligne : raccourci à gauche, garanties à droite. */
+footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+footer #hint {
+  margin: 0 2px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-2);
+}
+
+/* ── Bouton d'icône (chronomètre, roue dentée, fermeture) ───────────────── */
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 27px;
-  height: 27px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-color: transparent;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--fg-2);
-  box-shadow: none;
 }
 
 .icon-btn:hover:not(:disabled) {
-  background: var(--seg-bg);
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.icon-btn[aria-expanded="true"] {
+  border-color: var(--line-2);
   color: var(--fg);
 }
 
 .icon-btn svg {
   display: block;
+}
+
+/* Chronomètre et roue forment un groupe : moins d'écart que le reste de
+   l'en-tête. */
+#timings-open + #settings-open {
+  margin-left: -8px;
 }
 
 /* La roue tourne d'un huitième au survol : un seul cran, pas une animation
@@ -700,13 +841,155 @@ footer p + p {
   transform: rotate(45deg);
 }
 
-/* ── Panneau de réglages ────────────────────────────────────────────────── */
+/* ── Historique ─────────────────────────────────────────────────────────── */
 
+.history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: rgba(15, 15, 17, 0.72);
+}
+
+/* Aligné sur le bandeau de gauche, et zone de déplacement de la fenêtre. */
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  padding: 44px 18px 12px;
+}
+
+.history-head h2 {
+  margin: 0;
+}
+
+.history-count {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-3);
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px 10px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.history-list li + li {
+  margin-top: 2px;
+}
+
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  font-weight: 400;
+}
+
+.history-item:hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.history-item:active:not(:disabled) {
+  transform: none;
+}
+
+.history-item[aria-current="true"],
+.history-item[aria-current="true"]:hover {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.history-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-3);
+}
+
+.history-meta span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--fg-2);
+}
+
+.history-item[aria-current="true"] .history-text {
+  color: var(--fg);
+}
+
+.history-empty {
+  flex: 1;
+  margin: 0;
+  padding: 6px 18px;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--fg-4);
+}
+
+.history-empty[hidden] {
+  display: none;
+}
+
+.history-foot {
+  flex: none;
+  margin: 0;
+  padding: 11px 18px 13px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--fg-4);
+}
+
+.history-list::-webkit-scrollbar {
+  width: 11px;
+}
+
+.history-list::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+/* ── Panneaux (réglages, latence) ───────────────────────────────────────── */
+
+/* Tiroirs ouverts depuis la droite : en 16:9, un panneau pleine largeur
+   serait une page vide ; la dictée reste visible à gauche, sous le voile. */
 .panel {
   position: fixed;
   inset: 0;
   z-index: 20;
   display: flex;
+  justify-content: flex-end;
 }
 
 .panel[hidden] {
@@ -716,7 +999,7 @@ footer p + p {
 .panel-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.5);
   animation: panel-fade 140ms ease;
 }
 
@@ -724,10 +1007,12 @@ footer p + p {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 0 1 480px;
   min-width: 0;
-  background: var(--scrim);
-  backdrop-filter: saturate(180%) blur(20px);
+  border-left: 1px solid var(--line);
+  box-shadow: -30px 0 80px -20px rgba(0, 0, 0, 0.8);
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 36rem 18rem at 50% -5rem, rgba(255, 255, 255, 0.05), transparent 70%);
   animation: panel-rise 160ms ease;
 }
 
@@ -740,26 +1025,29 @@ footer p + p {
 @keyframes panel-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateX(16px);
   }
 }
 
-/* Même retrait que `.chrome` : les pastilles macOS flottent au même endroit,
-   le panneau ne doit pas passer dessous. */
+/* Même hauteur d'en-tête que `.chrome`, pour que les filets s'alignent. */
 .panel-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   flex: none;
   gap: 12px;
-  padding: 34px 20px 12px;
-  border-bottom: 0.5px solid var(--sep);
+  padding: 40px 20px 14px;
+  border-bottom: 1px solid var(--line);
 }
 
 .panel-head h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--fg);
 }
 
@@ -767,38 +1055,13 @@ footer p + p {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px 20px;
+  padding: 20px 20px 24px;
 }
 
-.panel-body h3 {
-  margin: 0 0 8px 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg-2);
-}
-
-.panel-body .card + h3 {
-  margin-top: 20px;
-}
-
+.panel-body .card + h3,
 .panel-body .hint + h3,
 .panel-body .err-text + h3 {
-  margin-top: 20px;
-}
-
-.panel-body::-webkit-scrollbar {
-  width: 13px;
-}
-
-.panel-body::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.panel-body::-webkit-scrollbar-thumb {
-  background: rgba(120, 120, 128, 0.38);
-  background-clip: content-box;
-  border: 4px solid transparent;
-  border-radius: 999px;
+  margin-top: 26px;
 }
 
 /* ── Raccourci clavier ──────────────────────────────────────────────────── */
@@ -808,31 +1071,36 @@ footer p + p {
 }
 
 .keycap {
-  min-width: 92px;
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
+  min-width: 96px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
   text-align: center;
 }
 
 /* Pendant la capture : le bouton attend une frappe, on le dit visuellement. */
-.keycap[data-capturing="true"] {
+.keycap[data-capturing="true"],
+.keycap[data-capturing="true"]:hover {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--cta);
+  color: var(--on-cta);
   animation: breathe 1.4s ease-in-out infinite;
 }
 
 kbd {
   padding: 1px 5px;
-  border: 0.5px solid var(--card-line);
-  border-radius: 4px;
-  background: var(--field);
-  font: inherit;
-  font-size: 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-1);
 }
 
 .err-text {
-  margin: 8px 3px 0;
+  margin: 10px 2px 0;
   color: var(--err-fg);
 }
 
