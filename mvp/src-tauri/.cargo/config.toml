@@ -1,0 +1,17 @@
+# Les Command Line Tools installent un MacOSX27.0.sdk dont les `.tbd` déclarent
+# une architecture `arm64e.x1` que le linker livré avec ces mêmes CLT ne sait pas
+# lire (« tapi error: malformed file »). C'est le SDK par défaut de `cc`, donc
+# tout lien échoue — et comme la lib est un `cdylib`, l'échec se présente sous la
+# forme trompeuse d'une erreur de compilation :
+#
+#     error: could not compile `dictee` (lib) due to 1 previous error
+#
+# Le poser ici plutôt que dans le shell couvre `cargo build`, `cargo test`,
+# `cargo run --example` et `npm run tauri dev`, qui appelle `cargo run`
+# directement. Voir CONTEXT.md, piège n° 4.
+#
+# `force` est à sa valeur par défaut (false) : un SDKROOT déjà exporté gagne.
+# Si vous changez de machine et que ce SDK n'existe pas, ajustez le chemin —
+# `ls /Library/Developer/CommandLineTools/SDKs/` liste ceux qui sont présents.
+[env]
+SDKROOT = "/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk"
