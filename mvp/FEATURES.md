@@ -1,0 +1,361 @@
+# Plume — inventaire des fonctionnalités
+
+Dictée vocale locale pour macOS. Un raccourci, on parle, le texte s'écrit à
+l'endroit où l'on tape. Tout le traitement reste sur la machine.
+
+Ce document recense **ce qui existe aujourd'hui** (phases 1 à 3), séparé en
+fonctionnalités majeures — celles qui portent la promesse produit — et
+fonctionnalités mineures — celles qui la rendent tenable au quotidien. La
+dernière section liste ce qui n'est pas encore fait, pour servir de base aux
+prochains développements.
+
+| | |
+|---|---|
+| Version | MVP, phases 1 à 3 terminées |
+| Plateforme | macOS 13+, Apple Silicon (référence M5) |
+| Pile | Tauri 2, Rust, TypeScript, whisper.cpp (Metal) |
+| Code | ~6 000 lignes, 18 modules Rust |
+| Tests | 107 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict |
+| Dernière mise à jour | 4 décembre 2026 |
+
+**Légende des statuts**
+
+| | |
+|---|---|
+| ✅ | fait, testé, utilisable |
+| 🟡 | fait mais non validé en usage réel, ou partiel |
+| ⬜ | prévu, pas commencé |
+
+---
+
+## 1. Fonctionnalités majeures
+
+Douze blocs. Chacun est une brique dont le retrait change ce que le produit est.
+
+| # | Fonctionnalité | Statut | Code |
+|---|---|---|---|
+| MAJ-01 | Dictée déclenchée par raccourci global | ✅ | `dictation.rs`, `lib.rs` |
+| MAJ-02 | Capture audio locale, en mémoire seule | ✅ | `audio/` |
+| MAJ-03 | Transcription Whisper locale sur GPU | ✅ | `stt.rs` |
+| MAJ-04 | Ponctuation dictée à voix haute | ✅ | `punctuation.rs` |
+| MAJ-05 | Nettoyage déterministe et typographie française | ✅ | `format.rs`, `text.rs` |
+| MAJ-06 | Profils métier (lexique + consigne) | ✅ | `profiles.rs` |
+| MAJ-07 | Reformulation par modèle de langue, en processus voisin | 🟡 | `llm.rs` |
+| MAJ-08 | Vérification de fidélité de la reformulation | ✅ | `fidelity.rs` |
+| MAJ-09 | Écriture au curseur dans l'application active | 🟡 | `inject.rs` |
+| MAJ-10 | Interface « hors du chemin » : barre des menus, pastille, fenêtre | ✅ | `tray.rs`, `ui.rs`, `src/` |
+| MAJ-11 | Confidentialité par conception | ✅ | transversal |
+| MAJ-12 | Configuration persistante et réglages à chaud | ✅ | `settings.rs`, `pipeline.rs` |
+
+### MAJ-01 — Dictée déclenchée par raccourci global ✅
+
+Un raccourci enregistré au niveau du système (`Alt+Espace` par défaut) démarre et
+arrête la dictée depuis n'importe quelle application, sans jamais passer par une
+fenêtre de Plume. Deux modes : **push-to-talk** (maintenir pour parler) et
+**toggle** (un appui démarre, un autre arrête). La logique est une machine à
+états pure, testée sans matériel.
+
+### MAJ-02 — Capture audio locale, en mémoire seule ✅
+
+Thread `cpal` dédié, mono, jamais écrit sur disque, buffers effacés
+(`Zeroizing`) à leur libération. En sortie de capture, une chaîne de traitement
+du signal maison : mixage mono, rééchantillonnage 48 kHz → 16 kHz (sinc
+polyphase, ~6 ms pour 13 s d'audio), détection d'activité vocale par énergie qui
+coupe les silences de bord et rejette les prises vides.
+
+### MAJ-03 — Transcription Whisper locale sur GPU ✅
+
+whisper.cpp `large-v3-turbo` quantifié q5_0, exécuté sur Metal. Modèle chargé une
+seule fois au démarrage (~740 ms, préchauffage compris) et conservé par un thread
+propriétaire. Mesures sur M5 : **~340 ms pour 3,5 s de parole, ~570 ms pour
+11,8 s**. Aucune requête réseau, aucun compte, aucune clé d'API.
+
+### MAJ-04 — Ponctuation dictée à voix haute ✅
+
+« point », « virgule », « à la ligne », « deux points », « ouvrez les
+guillemets »… deviennent les signes correspondants — une vingtaine de tournures.
+Deux garde-fous évitent de mutiler une phrase normale : un mot précédé d'un
+déterminant ou suivi d'un complément reste un mot (« revenons sur ce **point**
+demain »), et une virgule entre deux nombres est une décimale (« trois virgule
+cinq » → `3,5`).
+
+### MAJ-05 — Nettoyage déterministe et typographie française ✅
+
+Hésitations isolées retirées, espaces et ponctuation normalisés, espaces
+insécables devant `; : ! ?` et dans les guillemets, majuscules en début de phrase
+et de ligne. Moins d'une milliseconde, et **structurellement incapable
+d'inventer** : c'est ce qui permet de l'activer par défaut sans vérification.
+
+### MAJ-06 — Profils métier ✅
+
+Un profil porte un **lexique** de corrections sûres, appliquées même sans modèle
+de langue, et une **consigne** de reformulation. Trois profils fournis et
+modifiables dans `profiles.json` : `general`, `email_pro` (RDV, PJ, CV,
+Cordialement), `medical` (Doliprane, Dafalgan, ECG, IRM, NFS, CRP, TSH…). Le
+profil se change depuis la barre des menus ou la fenêtre de résultat, sans
+redémarrage.
+
+### MAJ-07 — Reformulation par modèle de langue 🟡
+
+Désactivée par défaut. Le modèle **ne tourne pas dans l'app** : whisper.cpp et
+llama.cpp embarquent chacun leur copie de ggml et leurs symboles entrent en
+conflit à l'édition de liens. Plume lance donc un processus voisin et lui parle en
+JSON Lines sur des tubes anonymes — pas de socket, la promesse « zéro réseau »
+tient. N'importe quel exécutable respectant ce protocole de quatre lignes
+convient ; `scripts/llm-sidecar.py` en est l'implémentation de référence sur
+mlx-lm.
+
+*Pourquoi 🟡 :* la latence réelle sur un modèle 3B n'a jamais été mesurée. Le
+budget de 1200 ms est une hypothèse.
+
+### MAJ-08 — Vérification de fidélité ✅
+
+Un modèle de langue améliore une phrase, mais il peut aussi inventer. Avant de
+retenir une reformulation, Plume compare les **entités critiques** de l'entrée et
+de la sortie : quantités (`12`, `0,25`, `12/8`, et « douze » ramené à 12), unités
+de dose (mg, g, kg, mL, L, %), négations, noms propres, et ratio de longueur. Au
+moindre écart, la reformulation est jetée, le texte nettoyé passe, et la fenêtre
+de résultat détaille ce qui clochait. Le choix est délibéré : **une phrase brute
+vaut mieux qu'une phrase fausse.**
+
+### MAJ-09 — Écriture au curseur 🟡
+
+Le texte arrive directement dans le champ où l'on écrivait : presse-papiers puis
+Cmd+V simulé via une FFI CoreGraphics écrite à la main. Si le collage échoue —
+autorisation manquante, champ sécurisé, application qui intercepte Cmd+V — le
+texte reste dans le presse-papiers et la fenêtre de résultat s'ouvre avec
+l'explication. **Une dictée n'est jamais perdue.**
+
+*Pourquoi 🟡 :* le chemin presse-papiers seul est confirmé. Le collage réel reste
+à revalider dans Mail, Word, TextEdit et un champ de recherche.
+
+### MAJ-10 — Interface hors du chemin ✅
+
+Plume est un **agent de barre des menus** (`LSUIElement`) : aucune icône dans le
+Dock, aucune fenêtre à l'ouverture. Trois surfaces seulement — un menu de barre
+des menus (profil, bascules, dernière dictée), une **pastille flottante**
+non focalisable qui affiche l'état (« Écoute… », « Transcription… »), et une
+fenêtre de résultat facultative. L'injection a lieu **avant** tout affichage :
+ouvrir une fenêtre volerait le focus à l'application cible.
+
+### MAJ-11 — Confidentialité par conception ✅
+
+Quatre garanties vérifiables dans le code : **aucun code réseau** dans
+l'application (`lsof` ne montre aucune socket), **l'audio n'est jamais écrit sur
+disque**, **aucun texte dicté dans les journaux** (durées et compteurs
+seulement), **aucune télémétrie**. Les limites connues — passage par le
+presse-papiers, effacement mémoire « au mieux », sidecar tiers — sont documentées
+explicitement dans le README plutôt que passées sous silence.
+
+### MAJ-12 — Configuration persistante et réglages à chaud ✅
+
+`settings.json` et `profiles.json` créés au premier lancement, validés au
+chargement, réécrits de façon atomique. Le profil, l'écriture au curseur, la
+reformulation et les six options de nettoyage se changent depuis l'app et sont
+réenregistrés aussitôt, sans redémarrage.
+
+---
+
+## 2. Fonctionnalités mineures
+
+Le détail qui fait la différence entre une démo et un outil qu'on garde.
+
+### Interaction et déclenchement
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-01 | Raccourci entièrement configurable (`CmdOrCtrl+Shift+D`, `F13`…) | ✅ |
+| MIN-02 | Appui de moins de 300 ms ignoré (anti-déclenchement accidentel) | ✅ |
+| MIN-03 | Arrêt automatique de l'enregistrement au-delà de 120 s (réglable) | ✅ |
+| MIN-04 | Support d'une pédale ou d'un bouton USB « push-to-talk » (touches F13–F20), sans code dédié | ✅ |
+| MIN-05 | Instance unique : un `tauri dev` ouvert empêche l'app installée de capter le raccourci (détecté, pas silencieux) | ✅ |
+
+### Audio et signal
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-06 | Choix du micro d'entrée par nom, ou micro système par défaut | ✅ |
+| MIN-07 | Détection du silence numérique → message « Aucun signal micro » plutôt qu'une transcription vide (cas d'une permission refusée, où macOS renvoie un signal nul) | ✅ |
+| MIN-08 | Normalisation de gain pour les voix faibles | ✅ |
+| MIN-09 | Marge de 300 ms conservée autour de la parole détectée, pour ne pas rogner les attaques | ✅ |
+| MIN-10 | Rejet des prises de moins de 250 ms de voix | ✅ |
+
+### Transcription
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-11 | Fenêtre d'encodeur adaptée à la durée (`audio_ctx`) : latence divisée par 2 au lieu d'encoder 30 s de silence | ✅ |
+| MIN-12 | Plancher de contexte à 500 trames, sous lequel le décodeur boucle et répète la phrase (piège rencontré, couvert par un test) | ✅ |
+| MIN-13 | Filtre des hallucinations connues de Whisper sur silence (« Sous-titres réalisés par… ») | ✅ |
+| MIN-14 | Langue imposée au décodeur (`fr` par défaut) | ✅ |
+| MIN-15 | Modèle Whisper interchangeable par configuration (`turbo` ~550 Mo, `small` ~180 Mo) | ✅ |
+| MIN-16 | Préchauffage du modèle au démarrage : la première dictée n'est pas plus lente que les suivantes | ✅ |
+| MIN-17 | Désactivation des sorties de whisper.cpp qui impriment les jetons décodés sur stderr | ✅ |
+
+### Traitement du texte
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-18 | Lecture des nombres écrits en lettres (« douze » → 12) pour la comparaison de fidélité | ✅ |
+| MIN-19 | Repliage casse et accents, partagé entre lexique, ponctuation et fidélité | ✅ |
+| MIN-20 | Six bascules de nettoyage indépendantes (ponctuation dictée, hésitations, format auto, insécables, majuscules, lexique) | ✅ |
+| MIN-21 | `format::tidy` ne crée jamais un espace absent de l'entrée, sinon `12.5` deviendrait `12. 5` | ✅ |
+
+### Reformulation et garde-fous
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-22 | Budget de temps par dictée : dépassé, le texte nettoyé part quand même | ✅ |
+| MIN-23 | Délai séparé pour le chargement du modèle au démarrage (30 s) | ✅ |
+| MIN-24 | Sidecar qui ne répond plus : processus jeté et relancé | ✅ |
+| MIN-25 | Abandon de la reformulation après trois échecs de lancement d'affilée | ✅ |
+| MIN-26 | Substitution de `{model}` dans les arguments du sidecar | ✅ |
+| MIN-27 | Mode `--echo` du sidecar de référence : éprouver protocole, délais et fidélité sans télécharger de modèle | ✅ |
+| MIN-28 | Sortie d'erreur du sidecar fermée par défaut (llama.cpp y réaffiche le prompt), réouvrable pour le diagnostic | ✅ |
+| MIN-29 | Écarts de fidélité réduits à des étiquettes dans les journaux (`nombre-ajoute`, `negation`), jamais les valeurs | ✅ |
+| MIN-30 | Vérification de fidélité désactivable, avec avertissement explicite pour l'usage médical | ✅ |
+
+### Injection
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-31 | Attente du relâchement des modificateurs avant d'envoyer Cmd+V (400 ms max) — sans quoi le `Alt` du raccourci parasite le collage | ✅ |
+| MIN-32 | Sauvegarde et restauration du presse-papiers après collage | ✅ |
+| MIN-33 | Délai réglable avant restauration (`paste_settle_ms`, 250 ms) : trop court, l'application cible collerait l'ancien contenu | ✅ |
+| MIN-34 | Presse-papiers non textuel (image, fichier) non reconstituable : le texte dicté y reste plutôt que de le vider | ✅ |
+| MIN-35 | Détection de l'autorisation Accessibilité (`AXIsProcessTrusted`) | ✅ |
+| MIN-36 | Bouton et entrée de menu qui ouvrent directement le bon panneau des Réglages Système | ✅ |
+| MIN-37 | Latence de collage mesurée hors du `total_ms` affiché : la restauration du presse-papiers ne pollue pas la latence perçue | ✅ |
+
+### Interface
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-38 | Trois vues du même texte : final, nettoyé, brut — on voit ce que chaque étape a fait | ✅ |
+| MIN-39 | Bouton « Copier » | ✅ |
+| MIN-40 | Panneau de latences dépliable, étape par étape | ✅ |
+| MIN-41 | Badge d'état du modèle (chargé, manquant, en erreur) avec le chemin attendu | ✅ |
+| MIN-42 | Encarts contextuels : modèle absent, autorisation manquante, erreur de dictée | ✅ |
+| MIN-43 | Détail des écarts de fidélité, entité par entité | ✅ |
+| MIN-44 | Sélecteur de profil et bascules dans la fenêtre, synchronisés avec la barre des menus | ✅ |
+| MIN-45 | Fenêtre de résultat facultative (`show_result_window`, désactivée par défaut : elle vole le focus) | ✅ |
+| MIN-46 | Pastille transparente, traversée par la souris, toujours ouverte — seul son contenu change | ✅ |
+| MIN-47 | CSP stricte dans les deux fenêtres : aucune ressource externe chargeable | ✅ |
+
+### Outillage et exploitation
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-48 | `download-model.sh` : téléchargement du modèle et vérification SHA-256 | ✅ |
+| MIN-49 | `build-app.sh --release --install` : bundle, signature à identifiant **stable**, copie dans `/Applications` (sans quoi macOS révoque l'autorisation Accessibilité à chaque build) | ✅ |
+| MIN-50 | Exemple `clean_text` : éprouver toute la chaîne de texte sans micro ni modèle | ✅ |
+| MIN-51 | Exemple `bench_stt` : éprouver Whisper seul sur un WAV, durées et texte produit | ✅ |
+| MIN-52 | Trois lignes de journal qui jalonnent une dictée, et une table qui dit quelle couche est en cause selon la dernière ligne vue | ✅ |
+| MIN-53 | `SDKROOT` posé dans `.cargo/config.toml` : contourne un SDK cassé des Command Line Tools dont le symptôme ne ressemble pas à sa cause | ✅ |
+
+### Qualité et tests
+
+**107 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
+sans interface. C'est ce qui permet de refactoriser sans peur et de vérifier une
+régression en moins d'une seconde.
+
+| # | Fonctionnalité | Statut |
+|---|---|---|
+| MIN-54 | Suite de 107 tests unitaires, lancée par `npm test` | ✅ |
+| MIN-55 | Toute la logique métier en fonctions pures (`text`, `punctuation`, `format`, `profiles`, `fidelity`) : ni I/O ni état, donc testable sans matériel | ✅ |
+| MIN-56 | Faux sidecars en test : un sidecar mort, muet ou bavard est éprouvé sans lancer de modèle de langue | ✅ |
+| MIN-57 | Les pièges rencontrés sont verrouillés par un test (`audio_ctx_never_drops_below_the_floor`), pas seulement documentés | ✅ |
+| MIN-58 | Validation des réglages couverte : champs inconnus rejetés, JSON invalide signalé sans être écrasé, traversée de chemin dans le nom de modèle bloquée | ✅ |
+| MIN-59 | `cargo clippy --all-targets` silencieux, zéro warning | ✅ |
+| MIN-60 | Front en `tsc` strict : le build échoue sur une erreur de type | ✅ |
+| MIN-61 | Deux exemples exécutables (`clean_text`, `bench_stt`) pour éprouver une couche isolée à la main | ✅ |
+
+**Répartition mesurée** (`cargo test`, 4 décembre 2026) :
+
+| Module | Tests | Ce qui est couvert |
+|---|---|---|
+| `format` | 14 | typographie FR, insécables, majuscules, espaces jamais créés |
+| `postprocess` | 12 | enchaînement bout en bout, repli à chaque étape |
+| `fidelity` | 12 | chiffres, unités de dose, négations, noms propres, longueur |
+| `audio` | 11 | mixage mono, rééchantillonnage, VAD, silence numérique |
+| `settings` | 10 | chargement, validation, écriture, rétrocompatibilité phase 1 |
+| `punctuation` | 10 | ponctuation dictée et gardes anti-faux-positifs |
+| `profiles` | 10 | profils, lexiques, `profiles.json` |
+| `llm` | 8 | protocole, délais, sidecar mort ou muet |
+| `stt` | 6 | `audio_ctx`, filtre d'hallucinations, comptage de mots |
+| `text` | 5 | repliage casse/accents, nombres en lettres |
+| `dictation` | 5 | machine à états push-to-talk / toggle |
+| `inject` | 4 | logique sans effet de bord (pas de collage réel en test) |
+| **Total** | **107** | |
+
+**Limites assumées de la couverture :** aucun test automatisé ne couvre la capture
+micro, le collage réel, la barre des menus ni les fenêtres — ces quatre couches
+sont vérifiées à la main. Il n'y a ni test d'intégration bout en bout, ni CI, ni
+jeu d'évaluation sur de vraies dictées (voir `TODO-05`, `TODO-13`, `TODO-14`).
+
+---
+
+## 3. Ce qui n'est pas encore fait
+
+Base de départ pour les prochaines fonctionnalités.
+
+### Restes des phases 2 et 3
+
+| # | Sujet | Statut |
+|---|---|---|
+| TODO-01 | Validation du collage réel dans Mail, Word, TextEdit, champ de recherche | 🟡 |
+| TODO-02 | Mesure de la latence réelle de la reformulation sur un modèle 3B | ⬜ |
+| TODO-03 | Repli par saisie clavier caractère par caractère quand Cmd+V est intercepté (champs sécurisés) | ⬜ |
+| TODO-04 | Marqueurs `org.nspasteboard.ConcealedType` / `TransientType` contre les gestionnaires d'historique du presse-papiers | ⬜ |
+| TODO-05 | Jeu d'évaluation de 20+ dictées, pour régler les seuils de `fidelity.rs` sur des données plutôt qu'au jugé | ⬜ |
+
+### Phase 4 — automatiser le contexte
+
+| # | Sujet | Statut |
+|---|---|---|
+| TODO-06 | Détection de l'application active pour choisir le profil tout seul (Mail → `email_pro`) | ⬜ |
+| TODO-07 | Table `profile_by_app` dans les réglages | ⬜ |
+| TODO-08 | Interface de réglages complète : raccourci, micro, gestion des modèles | ⬜ |
+
+**Contrainte connue :** `NSWorkspace.frontmostApplication` est l'API évidente et
+c'est un piège — appelée hors du thread principal, elle **fige** l'application au
+lieu d'échouer (tentative déjà faite et annulée). Deux voies sûres :
+`CGWindowListCopyWindowInfo` ou `AppHandle::run_on_main_thread`.
+
+### Phase 5 — mesurer et distribuer
+
+| # | Sujet | Statut |
+|---|---|---|
+| TODO-09 | Métriques locales persistées : latence par dictée, mots par jour, taux de rejet de fidélité, rétention (les compteurs existent déjà, il reste à les écrire) | ⬜ |
+| TODO-10 | Test automatisé « zéro réseau » : app en bac à sable sans réseau, `lsof` à vide | ⬜ |
+| TODO-11 | Installeur `.dmg`, signature Developer ID, notarisation (règle aussi le rappel d'autorisation à chaque recompilation) | ⬜ |
+| TODO-12 | Optimisation de la latence de bout en bout | ⬜ |
+| TODO-13 | Intégration continue : lancer tests, clippy et build front à chaque push | ⬜ |
+| TODO-14 | Test d'intégration bout en bout (WAV en entrée → texte injecté), sans micro | ⬜ |
+
+### Pistes non engagées
+
+| # | Sujet |
+|---|---|
+| IDEA-01 | VAD Silero (embarqué dans whisper.cpp) si l'évaluation montre des coupures en milieu bruyant |
+| IDEA-02 | Enrichissement des gardes anti-faux-positifs de ponctuation à partir de vraies dictées |
+| IDEA-03 | Commandes d'édition à la voix (« corrige le dernier mot », « efface la phrase ») |
+| IDEA-04 | Dictée multilingue ou détection automatique de langue |
+| IDEA-05 | Profils supplémentaires (juridique, technique, notes de réunion) |
+| IDEA-06 | Portage Windows / Linux (la couche injection est entièrement spécifique à macOS) |
+
+---
+
+## 4. Ce que le produit ne fait pas, volontairement
+
+Utile à dire aussi clairement que ce qu'il fait.
+
+- **Aucun envoi réseau, aucun compte, aucune clé d'API.** Pas une option : il n'y
+  a pas de code réseau dans l'application.
+- **Aucune conformité réglementaire revendiquée.** RGPD, statut par rapport aux
+  dispositifs médicaux, licences des modèles : à faire valider par un juriste
+  avant toute diffusion.
+- **Pas de synchronisation, pas d'historique des dictées.** Le dernier texte vit
+  en mémoire jusqu'à la dictée suivante, puis disparaît.
+- **Pas d'icône dans le Dock, pas de fenêtre au lancement.** L'outil se veut
+  invisible jusqu'à ce qu'on appuie sur le raccourci.
