@@ -1,0 +1,90 @@
+# Intégration continue de l'application (app/).
+#
+# Deux jobs :
+#   - front : compile l'interface (tsc + vite) sur Linux, rapide et gratuit ;
+#   - rust  : clippy et tests sur macOS Apple Silicon. Le cœur de Plume est
+#             spécifique à macOS (Metal pour Whisper, injection par
+#             CGEvent / NSPasteboard) : il ne compile pas ailleurs.
+#
+# Le modèle Whisper n'est pas nécessaire : aucun test ne le charge.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+# Un nouveau push sur la même branche annule le run précédent.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  front:
+    name: Interface (tsc + vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+  rust:
+    name: Cœur Rust (clippy + tests)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # `tauri::generate_context!` lit `app/dist` à la compilation : il faut
+      # construire l'interface avant tout `cargo`.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      # whisper.cpp est long à compiler : on garde target/ entre deux runs.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      # `.cargo/config.toml` fige un SDK des Command Line Tools propre à la
+      # machine de dev. Un SDKROOT exporté a la priorité : on pointe sur celui
+      # de l'Xcode du runner.
+      - name: SDK macOS du runner
+        run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+
+      - name: Clippy
+        working-directory: app/src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Tests
+        working-directory: app/src-tauri
+        run: cargo test --locked
