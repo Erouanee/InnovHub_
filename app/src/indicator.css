@@ -54,10 +54,34 @@ body {
   background: #a1a1aa;
 }
 
+/* Pendant l'écoute, l'oiseau remplace le point : il penche la tête par
+   petits à-coups, comme un oiseau qui tend l'oreille. */
+.bird {
+  display: none;
+  flex: none;
+  color: #fafafa;
+  transform-origin: 50% 90%;
+}
+
 .pill[data-state="recording"] .dot {
-  background: #ef4444;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
-  animation: pulse 1.1s ease-in-out infinite;
+  display: none;
+}
+
+.pill[data-state="recording"] .bird {
+  display: block;
+  animation: listen 1.8s ease-in-out infinite;
+}
+
+@keyframes listen {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+  65%,
+  85% {
+    transform: rotate(-12deg) translateY(-0.5px);
+  }
 }
 
 /* Traitement : anneau blanc qui tourne, l'accent de l'interface. */
@@ -75,12 +99,6 @@ body {
   background: #fcd34d;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -88,7 +106,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot {
+  .dot,
+  .bird {
     animation: none !important;
   }
 }

@@ -354,7 +354,7 @@ devient MIN-70 et MIN-71).*
 | MIN-70 | Fenêtre en 16:9 (960×540 par défaut, 800×450 au minimum) : la dictée occupe toute la hauteur, sans vide sous la carte ; pied de fenêtre sur une ligne | ✅ |
 | MIN-71 | Réglages et latence en tiroirs ouverts depuis la droite, la dictée reste visible sous un voile ; un seul tiroir à la fois ; fermeture par la croix, Échap ou clic sur le voile | ✅ |
 | MIN-72 | Pastilles de garanties en pied de fenêtre (« 100 % hors-ligne », « Audio en mémoire seule », « Aucun code réseau »), détail au survol | ✅ |
-| MIN-73 | Pastille d'état redessinée dans la même DA : surface zinc, Inter, point rouge pulsé à l'écoute, anneau blanc pendant le traitement | ✅ |
+| MIN-73 | Pastille d'état redessinée dans la même DA : surface zinc, Inter, anneau blanc pendant le traitement. Pendant l'écoute, un petit oiseau dessiné pour Plume remplace le point rouge, penche la tête comme pour tendre l'oreille, et la pastille dit « Plume vous écoute… » | ✅ |
 
 ### Landing page (`webApp/`)
 
