@@ -34,6 +34,104 @@ pub enum ShortcutMode {
     Toggle,
 }
 
+/// Injection du texte à l'endroit où l'utilisateur écrit (phase 2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Injection {
+    /// Coller le texte dans l'application active. Désactivé, le texte reste
+    /// dans le presse-papiers et la fenêtre de résultat s'ouvre.
+    pub enabled: bool,
+    /// Remettre le presse-papiers dans son état d'avant la dictée.
+    pub preserve_clipboard: bool,
+    /// Délai laissé à l'application cible pour traiter le Cmd+V avant de
+    /// restaurer le presse-papiers. Trop court, elle collerait l'ancien contenu.
+    pub paste_settle_ms: u64,
+}
+
+impl Default for Injection {
+    fn default() -> Self {
+        Self { enabled: true, preserve_clipboard: true, paste_settle_ms: 250 }
+    }
+}
+
+/// Nettoyage déterministe, sans modèle de langue : toujours actif par défaut
+/// car il ne peut rien inventer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Formatting {
+    /// Reconnaître « point », « à la ligne », « deux points »…
+    pub spoken_punctuation: bool,
+    /// Retirer les hésitations isolées (« euh », « hum »).
+    pub fillers: bool,
+    /// Normaliser espaces, ponctuation et casse.
+    pub auto_format: bool,
+    /// Espace insécable avant `; : ! ?` et dans les guillemets.
+    pub french_spacing: bool,
+    /// Majuscule en début de phrase et de ligne.
+    pub capitalize: bool,
+    /// Appliquer le lexique du profil actif (orthographe des noms, sigles).
+    pub lexicon: bool,
+}
+
+impl Default for Formatting {
+    fn default() -> Self {
+        Self {
+            spoken_punctuation: true,
+            fillers: true,
+            auto_format: true,
+            french_spacing: true,
+            capitalize: true,
+            lexicon: true,
+        }
+    }
+}
+
+/// Reformulation par modèle de langue, déléguée à un processus voisin
+/// (« sidecar ») piloté en JSON Lines sur stdin/stdout.
+///
+/// Le modèle ne tourne pas dans l'app : whisper.cpp et llama.cpp embarquent
+/// tous deux ggml et leurs symboles entrent en conflit à l'édition de liens.
+/// Un processus séparé évite le problème, reste hors réseau et peut être tué
+/// sans emporter la dictée. Voir `scripts/llm-sidecar.py` et le README.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LlmConfig {
+    /// Désactivé par défaut : sans sidecar installé, le nettoyage déterministe
+    /// suffit et la latence reste celle de la phase 1.
+    pub enabled: bool,
+    /// Exécutable à lancer (chemin absolu ou nom dans le PATH).
+    pub command: String,
+    /// Arguments ; toute occurrence de `{model}` est remplacée par `model`.
+    pub args: Vec<String>,
+    pub model: String,
+    /// Budget de reformulation. Dépassé, la dictée part sans reformulation.
+    pub timeout_ms: u64,
+    /// Chargement du modèle au démarrage du sidecar.
+    pub startup_timeout_ms: u64,
+    /// Laisser passer la sortie d'erreur du sidecar. **Elle peut contenir le
+    /// texte dicté** (llama.cpp réaffiche son prompt) : à n'activer que pour
+    /// déboguer.
+    pub debug_stderr: bool,
+    /// Rejeter la reformulation si elle altère chiffres, unités, négations ou
+    /// noms propres. Ne jamais désactiver en usage médical.
+    pub check_fidelity: bool,
+}
+
+impl Default for LlmConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            command: String::new(),
+            args: Vec::new(),
+            model: String::new(),
+            timeout_ms: 1200,
+            startup_timeout_ms: 30_000,
+            debug_stderr: false,
+            check_fidelity: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -49,9 +147,15 @@ pub struct Settings {
     pub input_device: Option<String>,
     /// Durée maximale d'une dictée ; au-delà, l'enregistrement s'arrête seul.
     pub max_recording_secs: u32,
-    /// Phase 1 uniquement : affiche la fenêtre de résultat après chaque dictée.
-    /// Sera désactivé quand l'injection au curseur existera (phase 2).
+    /// Affiche la fenêtre de résultat après chaque dictée. Depuis l'injection
+    /// au curseur, elle n'est plus nécessaire : la montrer volerait le focus à
+    /// l'application où l'utilisateur écrit.
     pub show_result_window: bool,
+    /// Profil de mise en forme actif, voir `profiles.json`.
+    pub profile: String,
+    pub injection: Injection,
+    pub formatting: Formatting,
+    pub llm: LlmConfig,
 }
 
 impl Default for Settings {
@@ -63,7 +167,11 @@ impl Default for Settings {
             language: "fr".into(),
             input_device: None,
             max_recording_secs: 120,
-            show_result_window: true,
+            show_result_window: false,
+            profile: crate::profiles::DEFAULT_PROFILE.into(),
+            injection: Injection::default(),
+            formatting: Formatting::default(),
+            llm: LlmConfig::default(),
         }
     }
 }
@@ -89,6 +197,24 @@ impl Settings {
         if model_path.components().count() != 1 || !self.whisper_model.ends_with(".bin") {
             return Err(SettingsError::Invalid(
                 "whisper_model doit être un simple nom de fichier .bin".into(),
+            ));
+        }
+        if self.profile.trim().is_empty() {
+            return Err(SettingsError::Invalid("le profil est vide".into()));
+        }
+        if self.injection.paste_settle_ms > 2_000 {
+            return Err(SettingsError::Invalid(
+                "injection.paste_settle_ms doit rester sous 2000 ms".into(),
+            ));
+        }
+        if self.llm.enabled && self.llm.command.trim().is_empty() {
+            return Err(SettingsError::Invalid(
+                "llm.enabled demande un llm.command (voir README, « Reformulation »)".into(),
+            ));
+        }
+        if self.llm.enabled && !(100..=10_000).contains(&self.llm.timeout_ms) {
+            return Err(SettingsError::Invalid(
+                "llm.timeout_ms doit être compris entre 100 et 10000".into(),
             ));
         }
         Ok(())
@@ -192,6 +318,38 @@ mod tests {
             ..Settings::default()
         };
         assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn new_sections_fall_back_to_defaults_on_a_phase_1_file() {
+        // Un settings.json écrit avant la phase 2 doit continuer à se charger.
+        let json = r#"{ "shortcut": "F13", "mode": "toggle", "max_recording_secs": 60 }"#;
+        let s: Settings = serde_json::from_str(json).expect("parse");
+        assert_eq!(s.profile, "general");
+        assert!(s.injection.enabled);
+        assert!(s.formatting.spoken_punctuation);
+        assert!(!s.llm.enabled);
+        assert!(s.validate().is_ok());
+    }
+
+    #[test]
+    fn llm_enabled_without_a_command_is_rejected() {
+        let s = Settings {
+            llm: LlmConfig { enabled: true, ..LlmConfig::default() },
+            ..Settings::default()
+        };
+        assert!(s.validate().is_err());
+        let s = Settings {
+            llm: LlmConfig { enabled: true, command: "sidecar".into(), ..LlmConfig::default() },
+            ..Settings::default()
+        };
+        assert!(s.validate().is_ok());
+    }
+
+    #[test]
+    fn unknown_fields_are_rejected_in_nested_sections_too() {
+        let r = serde_json::from_str::<Settings>(r#"{ "injection": { "enabledd": true } }"#);
+        assert!(r.is_err());
     }
 
     #[test]

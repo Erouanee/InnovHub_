@@ -1,8 +1,16 @@
 pub mod audio;
 pub mod dictation;
+pub mod fidelity;
+pub mod format;
+pub mod inject;
+pub mod llm;
 mod pipeline;
+pub mod postprocess;
+pub mod profiles;
+pub mod punctuation;
 pub mod settings;
 pub mod stt;
+pub mod text;
 mod tray;
 mod ui;
 
@@ -13,12 +21,35 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tracing_subscriber::EnvFilter;
 
 use crate::dictation::KeyEvent;
-use crate::pipeline::{Controller, StatusSnapshot};
+use crate::pipeline::{Controller, LiveOptions, OptionsPatch, StatusSnapshot};
+use crate::profiles::ProfileSet;
 use crate::settings::Settings;
+use crate::tray::TrayItems;
 
 #[tauri::command]
 fn get_status(controller: State<'_, Arc<Controller>>) -> StatusSnapshot {
     controller.snapshot()
+}
+
+/// Modifie une option en cours de session et la réenregistre. Le menu de la
+/// barre des menus est remis d'accord, sinon ses cases mentiraient.
+#[tauri::command]
+fn set_options(
+    app: tauri::AppHandle,
+    controller: State<'_, Arc<Controller>>,
+    patch: OptionsPatch,
+) -> LiveOptions {
+    let options = controller.apply_patch(patch);
+    if let Some(items) = app.try_state::<TrayItems>() {
+        items.sync(&options);
+    }
+    options
+}
+
+/// Ouvre le panneau Accessibilité des Réglages Système, requis pour le collage.
+#[tauri::command]
+fn open_accessibility_settings() -> Result<(), String> {
+    inject::open_accessibility_settings()
 }
 
 fn init_tracing() {
@@ -48,7 +79,11 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(shortcut_plugin)
-        .invoke_handler(tauri::generate_handler![get_status])
+        .invoke_handler(tauri::generate_handler![
+            get_status,
+            set_options,
+            open_accessibility_settings
+        ])
         .setup(|app| {
             // Pas d'icône dans le Dock : l'app vit dans la barre des menus.
             #[cfg(target_os = "macos")]
@@ -60,12 +95,24 @@ pub fn run() {
                 Ok(s) => (s, None),
                 Err(e) => (Settings::default(), Some(format!("Réglages ignorés : {e}"))),
             };
+            // Un profils.json cassé ne doit pas empêcher de dicter : on repart
+            // des profils d'usine et on le signale.
+            let (profiles, profiles_error) = match ProfileSet::load_or_create(&config_dir) {
+                Ok(p) => (p, None),
+                Err(e) => (ProfileSet::default(), Some(format!("Profils ignorés : {e}"))),
+            };
             let model_path = data_dir.join("models").join(&settings.whisper_model);
 
-            let controller = Controller::start(app.handle().clone(), settings.clone(), model_path);
+            let controller = Controller::start(
+                app.handle().clone(),
+                settings.clone(),
+                config_dir.clone(),
+                profiles.clone(),
+                model_path,
+            );
             app.manage(Arc::clone(&controller));
 
-            tray::create(app, &settings)?;
+            tray::create(app, &settings, &profiles)?;
             if let Err(e) = ui::create_indicator(app.handle()) {
                 tracing::warn!("indicateur flottant indisponible : {e}");
             }
@@ -79,7 +126,7 @@ pub fn run() {
                 .err()
                 .map(|e| format!("Raccourci « {} » inutilisable : {e}", settings.shortcut));
 
-            if let Some(message) = settings_error.or(shortcut_error) {
+            if let Some(message) = settings_error.or(shortcut_error).or(profiles_error) {
                 controller.report_error(message);
                 ui::show_main_window(app.handle());
             }

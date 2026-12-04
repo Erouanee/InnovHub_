@@ -24,6 +24,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 cpal = "0.18"
 whisper-rs = { version = "0.16", features = ["metal", "tracing_backend"] }
 zeroize = "1"
+# Presse-papiers, pour l'injection au curseur. `default-features = false`
+# écarte le support des images, inutile ici et lourd (crate `image`).
+arboard = { version = "3", default-features = false }
 
 [dev-dependencies]
 hound = "3"

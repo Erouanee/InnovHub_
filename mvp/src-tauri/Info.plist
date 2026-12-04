@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Dictée utilise le micro pour transcrire votre voix. L'audio est traité uniquement sur cet ordinateur et n'est jamais enregistré sur le disque.</string>
+  <string>Plume utilise le micro pour transcrire votre voix. L'audio est traité uniquement sur cet ordinateur et n'est jamais enregistré sur le disque.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

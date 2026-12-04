@@ -152,7 +152,7 @@ fn open_stream(
         other => return Err(AudioError::UnsupportedFormat(format!("{other:?}"))),
     }?;
     stream.play().map_err(|e| AudioError::Device(e.to_string()))?;
-    tracing::debug!(sample_rate, channels, ?format, "flux micro ouvert");
+    tracing::info!(sample_rate, channels, ?format, "flux micro ouvert");
     Ok((stream, buffer, sample_rate, name))
 }
 

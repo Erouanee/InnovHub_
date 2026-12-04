@@ -103,12 +103,19 @@ impl Transcriber {
 /// Nombre de trames d'encodeur (1500 = 30 s) couvrant `n_samples` à 16 kHz,
 /// avec une marge. Whisper encode sinon toujours 30 s, silence compris : c'est
 /// le coût dominant pour une dictée courte.
+///
+/// Le plancher n'est pas décoratif : en dessous, le décodeur n'a plus assez de
+/// contexte croisé pour émettre un `[_EOT_]` fiable et se met à répéter la
+/// phrase jusqu'à épuiser son budget de jetons — transcription interminable et
+/// texte dupliqué. Mesuré sur ce projet : 243 trames font boucler cinq fois une
+/// dictée de 3,5 s, 500 la transcrivent correctement.
 fn audio_ctx_for(n_samples: usize) -> i32 {
     const FULL_CTX: usize = 1500;
     const FRAMES_PER_SEC: usize = FULL_CTX / 30;
     const MARGIN_FRAMES: usize = 64;
+    const MIN_CTX: usize = 500;
     let needed = n_samples.div_ceil(WHISPER_SAMPLE_RATE as usize / FRAMES_PER_SEC) + MARGIN_FRAMES;
-    needed.min(FULL_CTX) as i32
+    needed.clamp(MIN_CTX, FULL_CTX) as i32
 }
 
 /// Phrases que Whisper produit sur du silence ou du bruit en français
@@ -164,8 +171,17 @@ mod tests {
     fn audio_ctx_scales_with_duration_and_caps() {
         let sr = WHISPER_SAMPLE_RATE as usize;
         assert_eq!(audio_ctx_for(10 * sr), 500 + 64);
-        assert_eq!(audio_ctx_for(sr / 2), 25 + 64);
         assert_eq!(audio_ctx_for(40 * sr), 1500);
+    }
+
+    #[test]
+    fn audio_ctx_never_drops_below_the_floor() {
+        // Sous le plancher, le décodeur répète la phrase au lieu de s'arrêter :
+        // une dictée courte doit garder assez de contexte croisé.
+        let sr = WHISPER_SAMPLE_RATE as usize;
+        assert_eq!(audio_ctx_for(sr / 2), 500);
+        assert_eq!(audio_ctx_for(3 * sr), 500);
+        assert!(audio_ctx_for(0) >= 500);
     }
 
     #[test]
