@@ -49,9 +49,9 @@ Douze blocs. Chacun est une brique dont le retrait change ce que le produit est.
 
 ### MAJ-01 — Dictée déclenchée par raccourci global ✅
 
-Un raccourci enregistré au niveau du système (`Alt+Espace` par défaut) démarre et
-arrête la dictée depuis n'importe quelle application, sans jamais passer par une
-fenêtre de Plume. Deux modes : **push-to-talk** (maintenir pour parler) et
+Un raccourci enregistré au niveau du système (`Alt+Espace` par défaut, modifiable
+depuis les réglages sans redémarrer) démarre et arrête la dictée depuis n'importe
+quelle application, sans jamais passer par une fenêtre de Plume. Deux modes : **push-to-talk** (maintenir pour parler) et
 **toggle** (un appui démarre, un autre arrête). La logique est une machine à
 états pure, testée sans matériel.
 
@@ -133,10 +133,12 @@ l'explication. **Une dictée n'est jamais perdue.**
 
 Plume est un **agent de barre des menus** (`LSUIElement`) : aucune icône dans le
 Dock, aucune fenêtre à l'ouverture. Trois surfaces seulement — un menu de barre
-des menus (profil, bascules, dernière dictée), une **pastille flottante**
-non focalisable qui affiche l'état (« Écoute… », « Transcription… »), et une
-fenêtre de résultat facultative. L'injection a lieu **avant** tout affichage :
-ouvrir une fenêtre volerait le focus à l'application cible.
+des menus (profil, bascules, dernière dictée), une **pastille flottante** non
+focalisable qui affiche l'état (« Écoute… », « Transcription… »), et une fenêtre
+de résultat qui ne s'ouvre **jamais d'elle-même** après une dictée réussie. Ses
+réglages vivent derrière une roue dentée, pour que la fenêtre n'ait qu'un sujet :
+la dernière dictée. L'injection a lieu **avant** tout affichage : ouvrir une
+fenêtre volerait le focus à l'application cible.
 
 ### MAJ-11 — Confidentialité par conception ✅
 
@@ -150,9 +152,9 @@ explicitement dans le README plutôt que passées sous silence.
 ### MAJ-12 — Configuration persistante et réglages à chaud ✅
 
 `settings.json` et `profiles.json` créés au premier lancement, validés au
-chargement, réécrits de façon atomique. Le profil, l'écriture au curseur, la
-reformulation et les six options de nettoyage se changent depuis l'app et sont
-réenregistrés aussitôt, sans redémarrage.
+chargement, réécrits de façon atomique. Le raccourci, le profil, l'écriture au
+curseur, la reformulation et les six options de nettoyage se changent depuis
+l'app et sont réenregistrés aussitôt, sans redémarrage.
 
 ---
 
@@ -164,7 +166,10 @@ Le détail qui fait la différence entre une démo et un outil qu'on garde.
 
 | # | Fonctionnalité | Statut |
 |---|---|---|
-| MIN-01 | Raccourci entièrement configurable (`CmdOrCtrl+Shift+D`, `F13`…) | ✅ |
+| MIN-01 | Raccourci entièrement configurable (`CmdOrCtrl+Shift+KeyD`, `F13`…) | ✅ |
+| MIN-63 | Raccourci de dictée modifiable depuis les réglages, par capture de frappe, sans redémarrage ; le raccourci global est suspendu pendant la capture pour ne pas déclencher une dictée | ✅ |
+| MIN-64 | Un raccourci sans modificateur est refusé — il confisquerait la touche dans toutes les applications — sauf les touches F, qui sont le cas d'usage des pédales | ✅ |
+| MIN-65 | Échec d'enregistrement du raccourci : l'ancien est remis et l'erreur système affichée. L'app ne reste jamais sans raccourci | ✅ |
 | MIN-02 | Appui de moins de 300 ms ignoré (anti-déclenchement accidentel) | ✅ |
 | MIN-03 | Arrêt automatique de l'enregistrement au-delà de 120 s (réglable) | ✅ |
 | MIN-04 | Support d'une pédale ou d'un bouton USB « push-to-talk » (touches F13–F20), sans code dédié | ✅ |
@@ -238,7 +243,8 @@ Le détail qui fait la différence entre une démo et un outil qu'on garde.
 | MIN-42 | Encarts contextuels : modèle absent, autorisation manquante, erreur de dictée | ✅ |
 | MIN-43 | Détail des écarts de fidélité, entité par entité | ✅ |
 | MIN-44 | Sélecteur de profil et bascules dans la fenêtre, synchronisés avec la barre des menus | ✅ |
-| MIN-45 | Fenêtre de résultat facultative (`show_result_window`, désactivée par défaut : elle vole le focus) | ✅ |
+| MIN-45 | La fenêtre ne s'ouvre jamais d'elle-même après une dictée réussie : elle vole le focus. Seul un **échec** de collage l'ouvre, et une seule fois par session | ✅ |
+| MIN-62 | Tous les réglages derrière une roue dentée, groupés en Dictée / Nettoyage / Reformulation ; la fenêtre ne traite plus que de la dernière dictée | ✅ |
 | MIN-46 | Pastille transparente, traversée par la souris, toujours ouverte — seul son contenu change | ✅ |
 | MIN-47 | CSP stricte dans les deux fenêtres : aucune ressource externe chargeable | ✅ |
 
@@ -251,7 +257,7 @@ Le détail qui fait la différence entre une démo et un outil qu'on garde.
 | MIN-50 | Exemple `clean_text` : éprouver toute la chaîne de texte sans micro ni modèle | ✅ |
 | MIN-51 | Exemple `bench_stt` : éprouver Whisper seul sur un WAV, durées et texte produit | ✅ |
 | MIN-52 | Trois lignes de journal qui jalonnent une dictée, et une table qui dit quelle couche est en cause selon la dernière ligne vue | ✅ |
-| MIN-53 | `SDKROOT` posé dans `.cargo/config.toml` : contourne un SDK cassé des Command Line Tools dont le symptôme ne ressemble pas à sa cause | ✅ |
+| MIN-53 | `SDKROOT` posé dans `.cargo/config.toml` : contourne un SDK cassé des Command Line Tools dont le symptôme ne ressemble pas à sa cause. Cargo lit ce fichier depuis le **répertoire courant**, pas depuis le manifeste : toute commande cargo doit donc partir de `src-tauri/`, ce que `npm test` fait désormais | ✅ |
 
 ### Qualité et tests
 
