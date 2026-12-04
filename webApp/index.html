@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Plume, dictée vocale 100 % locale pour Mac : vous parlez, le texte s'écrit là où vous tapez. Aucun code réseau.">
+<title>Plume</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          serif: ['"Instrument Serif"', '"Iowan Old Style"', 'Georgia', 'serif'],
+          sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', '"SF Mono"', 'Menlo', 'monospace'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  /* Layout : page produit centrée, monochrome sombre assumé (un seul thème, par
+     choix). Toute la couleur est portée par le blanc : CTA, mots en italique,
+     substitutions de la démo. Le reste vit entre #0A0A0B et #A1A1AA. */
+  :root {
+    --bg: #0a0a0b;
+    --surface: #18181b;
+    --line: #27272a;
+    --line-2: #3f3f46;
+    --fg: #fafafa;
+    --fg-2: #a1a1aa;
+    --fg-3: #71717a;
+    --cta: #ffffff;
+    --on-cta: #09090b;
+    --gut-l: max(16px, env(safe-area-inset-left, 0px));
+    --gut-r: max(16px, env(safe-area-inset-right, 0px));
+    color-scheme: dark;
+  }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    /* Grain très léger, puis halo au-dessus du héros. */
+    background-image:
+      radial-gradient(ellipse 70rem 34rem at 50% -6rem, rgba(255, 255, 255, 0.055), transparent 70%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    color: var(--fg);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Bande sous la barre système, pour que rien ne défile dessous. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 60;
+    background: var(--bg);
+  }
+
+  .gx { padding-left: var(--gut-l); padding-right: var(--gut-r); }
+
+  .nav-wrap { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+
+  h1, h2 { text-wrap: balance; }
+
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; border-radius: 8px; }
+
+  /* Onde de la bulle « vous dites ». */
+  .bars { display: flex; align-items: center; gap: 2px; height: 18px; }
+  .bars i { display: block; width: 2.5px; border-radius: 2px; background: var(--fg); animation: wave 1.05s ease-in-out infinite; }
+  .bars i:nth-child(1) { height: 30%; animation-delay: 0s; }
+  .bars i:nth-child(2) { height: 70%; animation-delay: .09s; }
+  .bars i:nth-child(3) { height: 100%; animation-delay: .18s; }
+  .bars i:nth-child(4) { height: 55%; animation-delay: .27s; }
+  .bars i:nth-child(5) { height: 85%; animation-delay: .36s; }
+  .bars i:nth-child(6) { height: 40%; animation-delay: .45s; }
+  .bars i:nth-child(7) { height: 65%; animation-delay: .54s; }
+  @keyframes wave { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: var(--fg);
+    animation: blink 1.05s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .written { white-space: pre-line; }
+  .written b { font-weight: 600; color: var(--fg); background: rgba(255, 255, 255, 0.08); border-radius: 3px; padding: 0 .12em; }
+
+  .float { animation: drift 7s ease-in-out infinite; }
+  @keyframes drift { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(-6deg); } }
+
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .chev { transform: rotate(45deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<!-- A. Bandeau d'annonce -->
+<div class="border-b border-[#27272a] bg-[#18181b]">
+  <div class="gx mx-auto max-w-5xl py-2 text-center text-[13px] text-zinc-400">
+    <a href="#telecharger" class="group inline-flex flex-wrap items-center justify-center gap-x-2 hover:text-zinc-200 transition-colors">
+      <span>Plume arrive bientôt sur macOS Apple Silicon</span>
+      <span class="text-zinc-600" aria-hidden="true">•</span>
+      <span>100 % hors-ligne</span>
+      <span class="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+    </a>
+  </div>
+</div>
+
+<!-- B. Navbar flottante -->
+<div class="nav-wrap gx sticky z-50 mt-3">
+  <nav class="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-2xl border border-[#27272a] bg-[#141416]/80 px-3 py-2 backdrop-blur-xl" aria-label="Navigation principale">
+    <div class="flex min-w-0 items-center gap-3">
+      <a href="#haut" class="flex items-center gap-2 rounded-lg px-1.5 py-1">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 12h1.5M7 8v8M11 5v14M15 9v6M19 11v2"/>
+        </svg>
+        <span class="font-serif text-[22px] leading-none">Plume</span>
+      </a>
+      <div class="hidden sm:flex items-center rounded-full border border-[#27272a] bg-[#0a0a0b] p-0.5 text-[13px]" role="tablist" aria-label="Sections">
+        <a href="#demo" data-pill="demo" class="pill rounded-full px-3 py-1 text-zinc-400 transition-colors hover:text-zinc-100">Dictée</a>
+        <a href="#confidentialite" data-pill="confidentialite" class="pill rounded-full px-3 py-1 text-zinc-400 transition-colors hover:text-zinc-100">Confidentialité</a>
+      </div>
+    </div>
+    <div class="flex items-center gap-1">
+      <a href="#fonctionnement" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Fonctionnement</a>
+      <a href="#lexique" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Lexique</a>
+      <a href="#faq" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">FAQ</a>
+      <a href="#telecharger" class="ml-1 inline-flex items-center gap-1.5 rounded-xl border border-[#3f3f46] px-3 py-1.5 text-[13px] font-medium text-zinc-100 transition-colors hover:border-zinc-400 hover:bg-white/5">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        <span class="hidden sm:inline">Télécharger pour Mac</span><span class="sm:hidden">Mac</span>
+      </a>
+    </div>
+  </nav>
+</div>
+
+<main id="haut">
+
+  <!-- C. Héros -->
+  <section class="gx relative overflow-hidden">
+    <!-- Signature visuelle : à gauche la parole brute qui se range en texte,
+         à droite une correction en cours. Décoratif, masqué sous 1024 px. -->
+    <svg class="pointer-events-none absolute left-[-40px] top-24 hidden lg:block" width="300" height="420" viewBox="0 0 300 420" aria-hidden="true">
+      <defs>
+        <path id="loop" d="M30 30 C 230 30, 250 150, 150 170 S 20 260, 120 320 S 280 360, 260 410"/>
+      </defs>
+      <use href="#loop" fill="none" stroke="#27272a" stroke-width="1" stroke-dasharray="3 5"/>
+      <text fill="#3f3f46" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1">
+        <textPath href="#loop">euh le patient prend cinq cents milligrammes de doliprane virgule trois fois par jour point</textPath>
+      </text>
+      <text x="168" y="402" fill="#52525b" font-family="Instrument Serif, Georgia, serif" font-size="20" font-style="italic">Le patient prend…</text>
+    </svg>
+
+    <div class="pointer-events-none absolute right-[4%] top-40 hidden lg:block" aria-hidden="true">
+      <div class="float rounded-xl border border-[#27272a] bg-[#18181b]/70 px-4 py-3 shadow-2xl backdrop-blur">
+        <div class="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-zinc-600">Lexique · medical</div>
+        <div class="font-mono text-[13px] text-zinc-600 line-through decoration-zinc-600">doliprane</div>
+        <div class="font-serif text-[19px] text-zinc-400">Doliprane<span class="text-zinc-600">,</span></div>
+      </div>
+    </div>
+
+    <div class="relative mx-auto max-w-5xl pb-20 pt-20 text-center sm:pt-28">
+      <p class="mb-6 text-xs font-medium uppercase tracking-widest text-zinc-400">Dictée vocale locale pour Mac</p>
+      <h1 class="mx-auto max-w-3xl font-serif text-[clamp(2.6rem,8vw,5.2rem)] font-normal leading-[1.02] tracking-[-0.015em]">
+        Vous parlez, le texte<br class="hidden sm:block">
+        <em class="text-white">s'écrit là où vous tapez.</em>
+      </h1>
+      <p class="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-zinc-400">
+        Un raccourci clavier, vous parlez, le texte apparaît dans votre mail ou votre
+        document, ponctué et formaté. Tout le traitement a lieu sur votre puce Apple
+        Silicon : aucun code réseau.
+      </p>
+
+      <div class="mt-9 flex flex-col items-center gap-3">
+        <button type="button" data-soon class="group inline-flex items-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-[15px] font-semibold text-[#09090b] shadow-[0_0_0_1px_rgba(255,255,255,.1),0_8px_30px_rgba(255,255,255,.08)] transition hover:bg-zinc-200 active:scale-[.98]">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 7c-1.5-1.6-4.3-1.8-5.8-.2C4.3 8.8 4.6 13 6.5 16.3 7.7 18.5 9 20 10.3 20c1 0 1.2-.6 1.7-.6s.7.6 1.7.6c1.3 0 2.6-1.5 3.8-3.7.5-.9.8-1.7 1-2.4-1.8-.7-2.6-2.7-1.8-4.4.3-.6.7-1 1.2-1.4-1.6-1.6-4.4-1.5-5.9.2Z"/>
+            <path d="M12 7c0-1.8 1-3.4 2.6-4"/>
+          </svg>
+          Télécharger pour macOS
+          <span class="rounded-md bg-[#09090b]/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider">Bientôt</span>
+        </button>
+        <p class="text-[13px] text-zinc-500">macOS 13+ <span class="px-1 text-zinc-700">•</span> Apple Silicon (M1 à M5) <span class="px-1 text-zinc-700">•</span> Zéro cloud</p>
+        <p class="soon-note hidden text-[13px] text-zinc-300" role="status">L'installeur signé et notarisé n'est pas encore prêt. Il arrive avec la prochaine version.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- D. Démo -->
+  <section id="demo" class="gx pb-24">
+    <div class="mx-auto max-w-3xl">
+      <div class="overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] shadow-[0_30px_80px_-20px_rgba(0,0,0,.7)]">
+        <!-- Barre de fenêtre macOS -->
+        <div class="flex items-center gap-3 border-b border-[#27272a] px-4 py-3">
+          <div class="flex gap-1.5" aria-hidden="true">
+            <span class="h-3 w-3 rounded-full bg-[#3f3f46]"></span>
+            <span class="h-3 w-3 rounded-full bg-[#3f3f46]"></span>
+            <span class="h-3 w-3 rounded-full bg-[#3f3f46]"></span>
+          </div>
+          <div class="flex flex-1 justify-center">
+            <div class="flex rounded-lg border border-[#27272a] bg-[#0a0a0b] p-0.5 text-[12.5px]" role="tablist" aria-label="Cas d'usage">
+              <button type="button" role="tab" data-case="medical" class="tab rounded-md px-3 py-1 transition-colors">Médical</button>
+              <button type="button" role="tab" data-case="email" class="tab rounded-md px-3 py-1 transition-colors">Email pro</button>
+              <button type="button" role="tab" data-case="notes" class="tab rounded-md px-3 py-1 transition-colors">Prise de notes</button>
+            </div>
+          </div>
+          <div class="w-[42px]" aria-hidden="true"></div>
+        </div>
+
+        <div class="space-y-5 p-5 sm:p-7">
+          <!-- 1. Ce que vous dites -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-medium uppercase tracking-widest text-zinc-500">Ce que vous dites</span>
+              <span class="font-mono text-[11px] text-zinc-600">⌥ Espace maintenu</span>
+            </div>
+            <div class="flex items-start gap-3 rounded-xl border border-[#27272a] bg-[#0a0a0b] px-4 py-3.5">
+              <span class="bars mt-0.5 shrink-0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <p id="said" class="min-w-0 font-mono text-[13px] leading-relaxed text-zinc-400"></p>
+            </div>
+          </div>
+
+          <div class="flex justify-center text-zinc-600" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          </div>
+
+          <!-- 2. Ce qui s'écrit -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-medium uppercase tracking-widest text-zinc-500">Ce qui s'écrit dans votre app</span>
+              <span id="where" class="font-mono text-[11px] text-zinc-600"></span>
+            </div>
+            <div class="min-h-[8.5rem] rounded-xl border border-[#27272a] bg-[#111113] px-5 py-4">
+              <p id="written" class="written font-serif text-[22px] leading-[1.4] text-zinc-100" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 border-t border-[#27272a] bg-[#141416] px-5 py-3.5 sm:px-7">
+          <span class="rounded-md border border-[#27272a] px-2 py-1 font-mono text-[11px] text-zinc-400">0 ms de latence réseau</span>
+          <span class="rounded-md border border-[#27272a] px-2 py-1 font-mono text-[11px] text-zinc-400">Ponctuation intelligente</span>
+          <span class="rounded-md border border-[#27272a] px-2 py-1 font-mono text-[11px] text-zinc-400">Lexique personnalisé</span>
+          <span id="profile-tag" class="ml-auto font-mono text-[11px] text-zinc-600"></span>
+        </div>
+      </div>
+      <p class="mt-4 text-center text-[12.5px] text-zinc-600">
+        Sorties réelles de la chaîne de nettoyage de Plume, sans modèle de langue. Nettoyage mesuré : moins d'une milliseconde.
+      </p>
+    </div>
+  </section>
+
+  <!-- E. Grille de valeur -->
+  <section class="gx pb-28">
+    <div class="mx-auto grid max-w-5xl gap-4 md:grid-cols-3">
+      <article class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors hover:border-zinc-700">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="mb-5 text-zinc-300" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.3-1.7M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg>
+        <h2 class="font-serif text-[26px] font-normal leading-tight">100 % <em>hors-ligne</em></h2>
+        <p class="mt-2 text-[15px] leading-relaxed text-zinc-400">Aucun serveur, aucun compte, aucun code réseau. Vos données ne quittent jamais votre Mac.</p>
+      </article>
+      <article class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors hover:border-zinc-700">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="mb-5 text-zinc-300" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M8 10.5h5"/><path d="M15.5 9v3"/></svg>
+        <h2 class="font-serif text-[26px] font-normal leading-tight">Partout sur <em>macOS</em></h2>
+        <p class="mt-2 text-[15px] leading-relaxed text-zinc-400">Mail, Notion, Slack, VS Code ou n'importe quel champ texte : le texte arrive là où se trouve le curseur, via un raccourci global.</p>
+      </article>
+      <article class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors hover:border-zinc-700">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="mb-5 text-zinc-300" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 21h13"/><path d="M9 8h6M9 12h4"/></svg>
+        <h2 class="font-serif text-[26px] font-normal leading-tight">Vocabulaire <em>sur-mesure</em></h2>
+        <p class="mt-2 text-[15px] leading-relaxed text-zinc-400">Ajoutez vos termes métier — médical, juridique, code — pour une orthographe exacte dès la première dictée.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Fonctionnement -->
+  <section id="fonctionnement" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto max-w-5xl">
+      <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">Fonctionnement</p>
+      <h2 class="max-w-2xl font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">De votre voix à votre document, <em>en moins d'une seconde.</em></h2>
+      <ol class="mt-12 grid gap-px overflow-hidden rounded-2xl border border-[#27272a] bg-[#27272a] sm:grid-cols-2 lg:grid-cols-4">
+        <li class="bg-[#0f0f11] p-6">
+          <div class="flex items-baseline justify-between"><span class="font-mono text-[12px] text-zinc-600">1</span><span class="font-mono text-[12px] text-zinc-500">—</span></div>
+          <h3 class="mt-6 text-[15px] font-semibold">Raccourci</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Maintenez ⌥ Espace et parlez. L'audio reste en mémoire, jamais sur disque.</p>
+        </li>
+        <li class="bg-[#0f0f11] p-6">
+          <div class="flex items-baseline justify-between"><span class="font-mono text-[12px] text-zinc-600">2</span><span class="font-mono text-[12px] text-zinc-300">~340 ms</span></div>
+          <h3 class="mt-6 text-[15px] font-semibold">Transcription locale</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Whisper large-v3-turbo sur le GPU de votre Mac, via Metal.</p>
+        </li>
+        <li class="bg-[#0f0f11] p-6">
+          <div class="flex items-baseline justify-between"><span class="font-mono text-[12px] text-zinc-600">3</span><span class="font-mono text-[12px] text-zinc-300">&lt; 1 ms</span></div>
+          <h3 class="mt-6 text-[15px] font-semibold">Mise en forme</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Ponctuation dictée, typographie française, majuscules, lexique de votre profil.</p>
+        </li>
+        <li class="bg-[#0f0f11] p-6">
+          <div class="flex items-baseline justify-between"><span class="font-mono text-[12px] text-zinc-600">4</span><span class="font-mono text-[12px] text-zinc-300">~250 ms</span></div>
+          <h3 class="mt-6 text-[15px] font-semibold">Insertion</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Le texte s'écrit au curseur, et votre presse-papiers est restauré.</p>
+        </li>
+      </ol>
+      <p class="mt-4 text-[12.5px] text-zinc-600">Durées mesurées sur un Mac M5, pour 3,5 s de parole.</p>
+    </div>
+  </section>
+
+  <!-- Lexique -->
+  <section id="lexique" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1fr_1.15fr]">
+      <div>
+        <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">Lexique</p>
+        <h2 class="font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">La ponctuation <em>se dit.</em></h2>
+        <p class="mt-5 max-w-md text-[15px] leading-relaxed text-zinc-400">
+          Dites « virgule », « à la ligne » ou « ouvrez les guillemets » : Plume pose le
+          signe. Une virgule entre deux nombres devient une décimale, et « ce point de
+          vue » reste une phrase.
+        </p>
+        <p class="mt-4 max-w-md text-[15px] leading-relaxed text-zinc-400">
+          Chaque profil ajoute son vocabulaire — RDV, PJ, CV pour l'email ; Doliprane,
+          ECG, IRM, CRP pour le médical — et vous pouvez l'étendre.
+        </p>
+      </div>
+      <div class="overflow-x-auto rounded-2xl border border-[#27272a] bg-[#18181b]/60">
+        <table class="w-full text-left text-[14px]">
+          <thead>
+            <tr class="border-b border-[#27272a] text-[11px] uppercase tracking-widest text-zinc-500">
+              <th class="px-5 py-3 font-medium">Vous dites</th>
+              <th class="px-5 py-3 font-medium">Plume écrit</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#27272a]">
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">virgule</td><td class="px-5 py-2.5 font-serif text-[19px]">,</td></tr>
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">point d'interrogation</td><td class="px-5 py-2.5 font-serif text-[19px]">?</td></tr>
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">deux points</td><td class="px-5 py-2.5 font-serif text-[19px]">:</td></tr>
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">ouvrez les guillemets</td><td class="px-5 py-2.5 font-serif text-[19px]">«</td></tr>
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">à la ligne</td><td class="px-5 py-2.5 text-[13px] text-zinc-300">nouvelle ligne</td></tr>
+            <tr><td class="px-5 py-2.5 font-mono text-[13px] text-zinc-400">trois virgule cinq</td><td class="px-5 py-2.5 font-serif text-[19px]">3,5</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Confidentialité -->
+  <section id="confidentialite" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto max-w-5xl">
+      <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">Confidentialité</p>
+      <h2 class="max-w-2xl font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">Votre voix <em>ne quitte pas votre Mac.</em></h2>
+      <div class="mt-12 grid gap-4 sm:grid-cols-2">
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">Aucun code réseau</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">L'application n'ouvre aucune connexion. Vérifiable : <code class="font-mono text-[12.5px] text-zinc-300">lsof</code> ne montre aucune socket.</p>
+        </div>
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">L'audio n'est jamais enregistré</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Il reste en mémoire le temps de la transcription, puis il est effacé.</p>
+        </div>
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">Rien de dicté dans les journaux</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Les journaux techniques contiennent des durées et des compteurs, jamais vos mots.</p>
+        </div>
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">Aucune télémétrie, aucun compte</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Pas d'inscription, pas de clé d'API, pas de statistiques envoyées.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto max-w-3xl">
+      <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">FAQ</p>
+      <h2 class="font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">Questions <em>fréquentes</em></h2>
+      <div class="mt-10 divide-y divide-[#27272a] border-y border-[#27272a]">
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Faut-il une connexion internet ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Seulement une fois, pour télécharger le modèle de transcription (environ 550 Mo). Ensuite Plume fonctionne entièrement hors-ligne.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Quels Mac sont compatibles ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Les Mac à puce Apple Silicon sous macOS 13 ou plus récent. La transcription utilise le GPU de la puce.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Est-ce que ça marche dans toutes mes applications ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Partout où l'on peut coller du texte. Certains champs sécurisés, comme les mots de passe, refusent le collage : le texte reste alors dans votre presse-papiers, prêt pour Cmd+V.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Plume utilise-t-il une IA pour réécrire mes phrases ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Pas par défaut. La mise en forme est faite par des règles qui ne peuvent rien inventer. Une reformulation par modèle de langue est disponible en option ; si elle modifie un chiffre, une dose, une négation ou un nom propre, elle est rejetée.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Quand pourrai-je l'installer ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">L'application fonctionne déjà. Il lui manque la signature et la notarisation Apple, qui permettent de l'ouvrir sans avertissement. Le téléchargement ouvrira à ce moment-là.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Téléchargement -->
+  <section id="telecharger" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto max-w-3xl text-center">
+      <h2 class="font-serif text-[clamp(2.2rem,6vw,3.8rem)] font-normal leading-[1.05]">Arrêtez de taper. <em>Parlez.</em></h2>
+      <p class="mx-auto mt-5 max-w-md text-[16px] leading-relaxed text-zinc-400">Plume sera bientôt disponible pour les Mac Apple Silicon.</p>
+      <div class="mt-8 flex flex-col items-center gap-3">
+        <button type="button" data-soon class="inline-flex items-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-[15px] font-semibold text-[#09090b] transition hover:bg-zinc-200 active:scale-[.98]">
+          Télécharger pour macOS
+          <span class="rounded-md bg-[#09090b]/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider">Bientôt</span>
+        </button>
+        <p class="soon-note hidden text-[13px] text-zinc-300" role="status">L'installeur signé et notarisé n'est pas encore prêt. Il arrive avec la prochaine version.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- F. Pied -->
+<footer class="gx border-t border-[#27272a]">
+  <div class="mx-auto flex max-w-5xl flex-col gap-5 py-10 text-[13px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex items-center gap-2 text-zinc-300">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h1.5M7 8v8M11 5v14M15 9v6M19 11v2"/></svg>
+      <span class="font-serif text-[18px] leading-none">Plume</span>
+      <span class="ml-2 text-zinc-600">Conçu pour Apple Silicon</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <a href="https://github.com/Erouanee/InnovHub_" class="transition-colors hover:text-zinc-200">GitHub</a>
+      <a href="#faq" class="transition-colors hover:text-zinc-200">Contact</a>
+      <span class="text-zinc-600">© 2026 Plume</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Cas de la démo : sorties réelles de `cargo run --example clean_text`.
+  // Les segments entre ** sont les substitutions du lexique du profil.
+  const CASES = {
+    medical: {
+      said: "« le patient prend 500 milligrammes de doliprane virgule 3 fois par jour point à la ligne surveiller la tension »",
+      written: "Le patient prend 500 milligrammes de **Doliprane**, 3 fois par jour.\nSurveiller la tension",
+      where: "Dossier patient",
+      profile: "profil medical",
+    },
+    email: {
+      said: "« bonjour virgule je vous confirme notre rdv de jeudi à 14 heures point à la ligne vous trouverez mon cv en pj point à la ligne cordialement »",
+      written: "Bonjour, je vous confirme notre **RDV** de jeudi à 14 heures.\nVous trouverez mon **CV** en **PJ**.\nCordialement",
+      where: "Mail",
+      profile: "profil email_pro",
+    },
+    notes: {
+      said: "« euh réunion produit point à la ligne trois points à retenir deux points à la ligne la bêta sort le 12 mars point à la ligne on ne touche pas au tarif point »",
+      written: "Réunion produit.\nTrois points à retenir :\nLa bêta sort le 12 mars.\nOn ne touche pas au tarif.",
+      where: "Notes",
+      profile: "profil general",
+    },
+  };
+
+  const said = document.getElementById("said");
+  const written = document.getElementById("written");
+  const where = document.getElementById("where");
+  const profileTag = document.getElementById("profile-tag");
+  const tabs = [...document.querySelectorAll(".tab")];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let timer = null;
+
+  // Découpe le texte en segments normaux / substitués, sans passer par innerHTML.
+  function segments(text) {
+    return text.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((s) =>
+      s.startsWith("**") ? { t: s.slice(2, -2), b: true } : { t: s, b: false });
+  }
+
+  function render(segs, count) {
+    written.replaceChildren();
+    let left = count;
+    for (const s of segs) {
+      if (left <= 0) break;
+      const part = s.t.slice(0, left);
+      left -= part.length;
+      if (s.b) {
+        const b = document.createElement("b");
+        b.textContent = part;
+        written.append(b);
+      } else {
+        written.append(document.createTextNode(part));
+      }
+    }
+    const caret = document.createElement("span");
+    caret.className = "caret";
+    caret.setAttribute("aria-hidden", "true");
+    written.append(caret);
+  }
+
+  function show(key, animate) {
+    const c = CASES[key];
+    clearInterval(timer);
+    for (const t of tabs) {
+      const on = t.dataset.case === key;
+      t.setAttribute("aria-selected", String(on));
+      t.className = "tab rounded-md px-3 py-1 transition-colors " +
+        (on ? "bg-[#27272a] text-zinc-100" : "text-zinc-500 hover:text-zinc-200");
+    }
+    said.textContent = c.said;
+    where.textContent = c.where;
+    profileTag.textContent = c.profile;
+
+    const segs = segments(c.written);
+    const total = segs.reduce((n, s) => n + s.t.length, 0);
+    if (!animate || reduce) return render(segs, total);
+
+    let n = 0;
+    render(segs, 0);
+    timer = setInterval(() => {
+      n = Math.min(total, n + 2);
+      render(segs, n);
+      if (n >= total) clearInterval(timer);
+    }, 22);
+  }
+
+  for (const t of tabs) t.addEventListener("click", () => show(t.dataset.case, true));
+  // Le premier cas est affiché en entier dès le chargement.
+  show("medical", false);
+
+  // Boutons de téléchargement : pas encore d'installeur.
+  for (const btn of document.querySelectorAll("[data-soon]")) {
+    btn.addEventListener("click", () => {
+      const note = btn.parentElement.querySelector(".soon-note");
+      if (note) note.classList.remove("hidden");
+    });
+  }
+
+  // Onglets de la barre : suivent la section visible.
+  const pills = [...document.querySelectorAll(".pill")];
+  const watched = ["demo", "confidentialite"].map((id) => document.getElementById(id));
+  const setPill = (id) => {
+    for (const p of pills) {
+      const on = p.dataset.pill === id;
+      p.classList.toggle("bg-[#27272a]", on);
+      p.classList.toggle("text-zinc-100", on);
+      p.classList.toggle("text-zinc-400", !on);
+    }
+  };
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) setPill(e.target.id);
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    watched.forEach((el) => el && io.observe(el));
+  }
+  setPill("demo");
+</script>
+</body>
+</html>
