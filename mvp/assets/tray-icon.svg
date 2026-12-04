@@ -1,5 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="24" y="6" width="16" height="30" rx="8" fill="#000"/>
-  <path d="M15 28 a17 17 0 0 0 34 0" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/>
-  <path d="M32 46 v10 M23 58 h18" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Plume">
+  <!-- Icône template : monochrome noir, macOS l'inverse selon le thème.
+       À 18 pt, seul le rachis survit : les barbes de l'icône d'application
+       y deviendraient une bouillie, on ne garde que les deux demi-vexilles. -->
+  <defs>
+    <mask id="t" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800">
+      <rect x="-400" y="-400" width="800" height="800" fill="#fff"/>
+      <path d="M0 -226 L 0 200" stroke="#000" stroke-width="34" stroke-linecap="round" fill="none"/>
+    </mask>
+  </defs>
+  <g transform="translate(32 32) rotate(25) scale(0.086) translate(-13 -6)">
+    <g fill="#000">
+      <path mask="url(#t)" d="M0 -250
+        C 82 -164 131 -60 131 4
+        C 131 82 70 148 0 178
+        C -58 146 -104 70 -104 2
+        C -104 -62 -54 -166 0 -250 Z"/>
+      <path d="M8 120 L 5 230 Q 0 266 -5 230 L -8 120 Z"/>
+    </g>
+  </g>
 </svg>
