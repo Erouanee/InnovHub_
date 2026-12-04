@@ -6,3 +6,4 @@ src-tauri/gen/
 *.wav
 *.aiff
 .DS_Store
+*.pdf
