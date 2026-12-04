@@ -358,7 +358,7 @@ l'affichage :
 | TODO-10 | Test automatisé « zéro réseau » : app en bac à sable sans réseau, `lsof` à vide | ⬜ |
 | TODO-11 | Installeur `.dmg`, signature Developer ID, notarisation (règle aussi le rappel d'autorisation à chaque recompilation) | ⬜ |
 | TODO-12 | Optimisation de la latence de bout en bout | ⬜ |
-| TODO-13 | Intégration continue : lancer tests, clippy et build front à chaque push | ⬜ |
+| TODO-13 | Intégration continue : tests, clippy et build front à chaque push (`.github/workflows/ci.yml`, macOS Apple Silicon) ; landing page publiée sur GitHub Pages (`pages.yml`). Reste : `cargo fmt --check`, une fois le code reformaté | 🟡 |
 | TODO-14 | Test d'intégration bout en bout (WAV en entrée → texte injecté), sans micro | ⬜ |
 
 ### Pistes non engagées
