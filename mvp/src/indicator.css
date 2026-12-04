@@ -23,7 +23,7 @@ body {
   max-width: 260px;
   padding: 10px 16px;
   border-radius: 999px;
-  background: rgba(24, 24, 27, 0.88);
+  background: rgba(28, 28, 30, 0.9);
   color: #fafafa;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
   transition: opacity 160ms ease, transform 160ms ease;
@@ -55,7 +55,7 @@ body {
 
 .pill[data-state="processing"] .dot {
   background: transparent;
-  border: 2px solid #60a5fa;
+  border: 2px solid #0a84ff;
   border-right-color: transparent;
   width: 8px;
   height: 8px;

@@ -3,47 +3,211 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dictée locale</title>
+    <title>Plume</title>
     <link rel="stylesheet" href="/src/main.css" />
   </head>
   <body>
-    <header>
-      <h1>Dictée locale</h1>
-      <span id="model-badge" class="badge">…</span>
-    </header>
+    <!-- Barre de titre fondue : les pastilles macOS flottent sur ce bandeau,
+         qui sert aussi de zone de déplacement de la fenêtre. -->
+    <div class="chrome" data-tauri-drag-region>
+      <header class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="30" height="30">
+            <defs>
+              <linearGradient id="logo-bg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#5E6878" />
+                <stop offset="0.55" stop-color="#333B49" />
+                <stop offset="1" stop-color="#191D25" />
+              </linearGradient>
+              <mask id="logo-rachis" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800">
+                <rect x="-400" y="-400" width="800" height="800" fill="#fff" />
+                <path d="M0 -226 L 0 200" stroke="#000" stroke-width="34" stroke-linecap="round" fill="none" />
+              </mask>
+            </defs>
+            <rect x="0" y="0" width="64" height="64" rx="14.5" fill="url(#logo-bg)" />
+            <g transform="translate(32 32) rotate(25) scale(0.072) translate(-13 -6)" fill="#fff">
+              <path mask="url(#logo-rachis)" d="M0 -250
+                C 82 -164 131 -60 131 4
+                C 131 82 70 148 0 178
+                C -58 146 -104 70 -104 2
+                C -104 -62 -54 -166 0 -250 Z" />
+              <path d="M8 120 L 5 230 Q 0 266 -5 230 L -8 120 Z" />
+            </g>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Plume</span>
+          <span class="brand-tag">Dictée locale</span>
+        </span>
+        <span id="model-badge" class="badge">…</span>
+      </header>
+    </div>
 
-    <section id="model-help" class="callout warn" hidden>
-      <strong>Modèle de transcription absent.</strong>
-      <p>Téléchargez-le une fois (réseau requis pour cette étape seulement), puis relancez l'app :</p>
-      <pre>./scripts/download-model.sh</pre>
-      <p class="muted">Emplacement attendu : <code id="model-path"></code></p>
-    </section>
+    <main class="sheet">
+      <section id="model-help" class="callout warn" hidden>
+        <p class="callout-title">Modèle de transcription absent.</p>
+        <p>Téléchargez-le une fois (réseau requis pour cette étape seulement), puis relancez l'app :</p>
+        <pre>./scripts/download-model.sh</pre>
+        <p class="note">Emplacement attendu : <code id="model-path"></code></p>
+      </section>
 
-    <section id="error" class="callout error" hidden></section>
+      <section id="accessibility-help" class="callout warn" hidden>
+        <p class="callout-title">Le texte ne peut pas encore s'écrire tout seul.</p>
+        <p>
+          Pour coller dans votre mail ou votre document, macOS demande une autorisation
+          d'accessibilité. En attendant, chaque dictée reste dans le presse-papiers : Cmd+V la colle.
+        </p>
+        <p class="callout-actions">
+          <button id="open-accessibility" type="button" class="primary">Ouvrir les Réglages Système…</button>
+        </p>
+        <p class="note">
+          Cochez <em>Plume</em> dans Confidentialité et sécurité › Accessibilité, puis relancez l'app.
+        </p>
+      </section>
 
-    <section>
-      <div class="row">
-        <h2>Dernière transcription</h2>
-        <button id="copy" type="button" disabled>Copier</button>
-      </div>
-      <textarea id="text" readonly placeholder="Maintenez le raccourci et parlez…"></textarea>
-    </section>
+      <section id="error" class="callout error" hidden></section>
 
-    <section>
-      <h2>Latence (fin de dictée → texte)</h2>
-      <dl id="timings" class="timings">
-        <div><dt>Arrêt micro</dt><dd data-k="capture_stop_ms">–</dd></div>
-        <div><dt>Prétraitement</dt><dd data-k="preprocess_ms">–</dd></div>
-        <div><dt>Transcription</dt><dd data-k="transcription_ms">–</dd></div>
-        <div class="total"><dt>Total</dt><dd data-k="total_ms">–</dd></div>
-      </dl>
-      <p id="meta" class="muted"></p>
-    </section>
+      <section class="sect">
+        <div class="sect-head">
+          <h2>Dernière dictée</h2>
+          <div id="view" class="segmented" role="radiogroup" aria-label="Version du texte">
+            <input type="radio" name="view" id="view-text" value="text" checked />
+            <label for="view-text" title="Texte final">Final</label>
+            <input type="radio" name="view" id="view-cleaned" value="cleaned" />
+            <label for="view-cleaned" title="Après nettoyage">Nettoyé</label>
+            <input type="radio" name="view" id="view-raw" value="raw" />
+            <label for="view-raw" title="Transcription brute">Brut</label>
+          </div>
+        </div>
 
-    <footer>
-      <p id="hint"></p>
-      <p class="muted">Traitement 100 % local. L'audio reste en mémoire et est effacé après la transcription.</p>
-    </footer>
+        <div class="card pad">
+          <textarea id="text" readonly placeholder="Maintenez le raccourci et parlez…"></textarea>
+          <div class="transcript-foot">
+            <p id="status-line" class="note"></p>
+            <button id="copy" type="button" disabled>Copier</button>
+          </div>
+        </div>
+
+        <div id="fidelity" class="callout warn" hidden>
+          <p class="callout-title">Reformulation écartée : elle ne disait plus la même chose.</p>
+          <p class="note">
+            Le texte conservé est celui du nettoyage automatique, sans modèle de langue.
+            Écarts relevés :
+          </p>
+          <ul id="fidelity-issues"></ul>
+        </div>
+      </section>
+
+      <section class="sect">
+        <h2>Réglages</h2>
+        <div class="card list">
+          <div class="row">
+            <label for="profile">Profil</label>
+            <span class="pop">
+              <select id="profile"></select>
+              <svg class="chev" viewBox="0 0 10 16" aria-hidden="true">
+                <path d="M2 6.4 5 3.2 8 6.4 M2 9.6 5 12.8 8 9.6" fill="none"
+                      stroke="currentColor" stroke-width="1.6"
+                      stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-injection">Écrire au curseur</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-injection" data-opt="injection_enabled" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-punct">Ponctuation dictée</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-punct" data-opt="spoken_punctuation" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-fillers">Retirer les hésitations</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-fillers" data-opt="fillers" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-format">Nettoyage automatique</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-format" data-opt="auto_format" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-lexicon">Lexique du profil</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-lexicon" data-opt="lexicon" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-spacing">Typographie française</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-spacing" data-opt="french_spacing" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row">
+            <label for="opt-caps">Majuscules automatiques</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-caps" data-opt="capitalize" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="row" id="llm-row">
+            <label for="opt-llm">Reformuler (modèle de langue)</label>
+            <span class="switch">
+              <input type="checkbox" id="opt-llm" data-opt="use_llm" />
+              <span class="knob" aria-hidden="true"></span>
+            </span>
+          </div>
+        </div>
+        <p id="llm-help" class="note hint" hidden>
+          Aucun moteur de reformulation configuré : renseignez <code>llm.command</code> dans
+          <code>settings.json</code> (voir le README).
+        </p>
+      </section>
+
+      <section class="sect">
+        <details id="timings-panel" class="card details">
+          <summary>
+            <svg class="disclosure" viewBox="0 0 8 12" aria-hidden="true">
+              <path d="M2 1.5 6 6 2 10.5" fill="none" stroke="currentColor"
+                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="sum-title">Latence</span>
+            <span id="timings-summary" class="sum-value">–</span>
+          </summary>
+          <div class="details-body">
+            <dl id="timings" class="timings">
+              <div><dt>Arrêt micro</dt><dd data-k="capture_stop_ms">–</dd></div>
+              <div><dt>Prétraitement</dt><dd data-k="preprocess_ms">–</dd></div>
+              <div><dt>Transcription</dt><dd data-k="transcription_ms">–</dd></div>
+              <div><dt>Nettoyage</dt><dd data-k="format_ms">–</dd></div>
+              <div><dt>Reformulation</dt><dd data-k="llm_ms">–</dd></div>
+              <div><dt>Collage</dt><dd data-k="inject_ms">–</dd></div>
+              <div class="total"><dt>Total</dt><dd data-k="total_ms">–</dd></div>
+            </dl>
+            <p id="meta" class="note"></p>
+          </div>
+        </details>
+      </section>
+
+      <footer>
+        <p id="hint" class="note"></p>
+        <p class="note">
+          Traitement 100 % local. L'audio reste en mémoire et est effacé après la transcription ;
+          le texte ne sort de la machine que là où vous le collez.
+        </p>
+      </footer>
+    </main>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
