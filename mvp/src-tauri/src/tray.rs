@@ -8,7 +8,9 @@
 use std::sync::Arc;
 
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::menu::{
+    CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder,
+};
 use tauri::tray::TrayIconBuilder;
 use tauri::{App, Manager, Wry};
 
@@ -25,6 +27,11 @@ pub struct TrayItems {
     profiles: Vec<(String, CheckMenuItem<Wry>)>,
     inject: CheckMenuItem<Wry>,
     llm: CheckMenuItem<Wry>,
+    /// Première ligne du menu, grisée : elle rappelle le raccourci. Le mode ne
+    /// change pas en cours de session, le raccourci si — d'où ce libellé gardé
+    /// de côté pour pouvoir le réécrire.
+    hint: MenuItem<Wry>,
+    mode_label: &'static str,
 }
 
 impl TrayItems {
@@ -34,7 +41,13 @@ impl TrayItems {
         }
         let _ = self.inject.set_checked(options.injection_enabled);
         let _ = self.llm.set_checked(options.use_llm);
+        // Sans ça le menu annoncerait l'ancien raccourci après un changement.
+        let _ = self.hint.set_text(hint_label(&options.shortcut, self.mode_label));
     }
+}
+
+fn hint_label(shortcut: &str, mode: &str) -> String {
+    format!("Dicter : {shortcut} ({mode})")
 }
 
 pub fn create(app: &App, settings: &Settings, profiles: &ProfileSet) -> tauri::Result<()> {
@@ -42,7 +55,7 @@ pub fn create(app: &App, settings: &Settings, profiles: &ProfileSet) -> tauri::R
         ShortcutMode::PushToTalk => "maintenir",
         ShortcutMode::Toggle => "appuyer pour démarrer/arrêter",
     };
-    let hint = MenuItemBuilder::with_id("hint", format!("Dicter : {} ({mode})", settings.shortcut))
+    let hint = MenuItemBuilder::with_id("hint", hint_label(&settings.shortcut, mode))
         .enabled(false)
         .build(app)?;
 
@@ -92,6 +105,8 @@ pub fn create(app: &App, settings: &Settings, profiles: &ProfileSet) -> tauri::R
         profiles: profile_items,
         inject: inject_item,
         llm: llm_item,
+        hint,
+        mode_label: mode,
     });
 
     TrayIconBuilder::with_id("main")

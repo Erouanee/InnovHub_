@@ -41,7 +41,10 @@ export interface FidelityReport {
 // src-tauri/src/inject.rs
 export type InjectionOutcome =
   | { status: "pasted" }
+  // Repli : le collage était demandé et a échoué.
   | { status: "clipboard"; reason: string }
+  // « Écrire au curseur » décoché : le presse-papiers est voulu.
+  | { status: "clipboard_only" }
   | { status: "disabled" };
 
 export interface DictationResult {
@@ -76,6 +79,7 @@ export interface Formatting {
 
 // Réglages modifiables sans redémarrer.
 export interface LiveOptions {
+  shortcut: string;
   profile: string;
   injection_enabled: boolean;
   use_llm: boolean;

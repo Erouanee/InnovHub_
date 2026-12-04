@@ -665,6 +665,177 @@ footer p + p {
   color: var(--fg-3);
 }
 
+/* ── Bouton d'icône (roue dentée, fermeture) ────────────────────────────── */
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-2);
+  box-shadow: none;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--seg-bg);
+  color: var(--fg);
+}
+
+.icon-btn svg {
+  display: block;
+}
+
+/* La roue tourne d'un huitième au survol : un seul cran, pas une animation
+   continue, pour signaler le clic sans attirer l'œil en permanence. */
+#settings-open svg {
+  transition: transform 180ms ease;
+}
+
+#settings-open:hover svg {
+  transform: rotate(45deg);
+}
+
+/* ── Panneau de réglages ────────────────────────────────────────────────── */
+
+.panel {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  animation: panel-fade 140ms ease;
+}
+
+.panel-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  background: var(--scrim);
+  backdrop-filter: saturate(180%) blur(20px);
+  animation: panel-rise 160ms ease;
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Même retrait que `.chrome` : les pastilles macOS flottent au même endroit,
+   le panneau ne doit pas passer dessous. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 12px;
+  padding: 34px 20px 12px;
+  border-bottom: 0.5px solid var(--sep);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
+
+.panel-body h3 {
+  margin: 0 0 8px 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.panel-body .card + h3 {
+  margin-top: 20px;
+}
+
+.panel-body .hint + h3,
+.panel-body .err-text + h3 {
+  margin-top: 20px;
+}
+
+.panel-body::-webkit-scrollbar {
+  width: 13px;
+}
+
+.panel-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-body::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.38);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+}
+
+/* ── Raccourci clavier ──────────────────────────────────────────────────── */
+
+.list > .row > .row-label {
+  min-width: 0;
+}
+
+.keycap {
+  min-width: 92px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* Pendant la capture : le bouton attend une frappe, on le dit visuellement. */
+.keycap[data-capturing="true"] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 0.5px solid var(--card-line);
+  border-radius: 4px;
+  background: var(--field);
+  font: inherit;
+  font-size: 11px;
+}
+
+.err-text {
+  margin: 8px 3px 0;
+  color: var(--err-fg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

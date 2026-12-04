@@ -35,9 +35,13 @@ use crate::settings::Injection;
 pub enum Outcome {
     /// Collé dans l'application active.
     Pasted,
-    /// Déposé dans le presse-papiers seulement ; `reason` dit pourquoi.
+    /// Repli : le collage était demandé mais a échoué, `reason` dit pourquoi.
+    /// C'est le seul cas qui mérite d'interrompre l'utilisateur.
     Clipboard { reason: String },
-    /// `injection.enabled == false`.
+    /// « Écrire au curseur » décoché : le presse-papiers est la destination
+    /// voulue, pas un repli. Il n'y a rien à signaler.
+    ClipboardOnly,
+    /// Rien à injecter (texte vide).
     Disabled,
 }
 
@@ -93,9 +97,7 @@ pub fn insert(text: &str, cfg: &Injection) -> Result<Outcome, String> {
 /// rester récupérable d'un Cmd+V, sinon la dictée serait perdue.
 pub fn clipboard_only(text: &str) -> Result<Outcome, String> {
     clipboard::write(text)?;
-    Ok(Outcome::Clipboard {
-        reason: "Collage au curseur désactivé dans les réglages.".into(),
-    })
+    Ok(Outcome::ClipboardOnly)
 }
 
 /// Vrai si l'app peut simuler des évènements clavier.

@@ -40,6 +40,19 @@
           <span class="brand-tag">Dictée locale</span>
         </span>
         <span id="model-badge" class="badge">…</span>
+        <button id="settings-open" class="icon-btn" type="button"
+                aria-label="Réglages" title="Réglages" aria-expanded="false"
+                aria-controls="settings">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
+               fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round">
+            <circle cx="12" cy="12" r="3.1" />
+            <circle cx="12" cy="12" r="7.3" opacity="0.5" />
+            <path d="M12 2.7v2M12 19.3v2M2.7 12h2M19.3 12h2
+                     M5.45 5.45 6.9 6.9M17.1 17.1l1.45 1.45
+                     M18.55 5.45 17.1 6.9M6.9 17.1 5.45 18.55" />
+          </svg>
+        </button>
       </header>
     </div>
 
@@ -99,83 +112,6 @@
       </section>
 
       <section class="sect">
-        <h2>Réglages</h2>
-        <div class="card list">
-          <div class="row">
-            <label for="profile">Profil</label>
-            <span class="pop">
-              <select id="profile"></select>
-              <svg class="chev" viewBox="0 0 10 16" aria-hidden="true">
-                <path d="M2 6.4 5 3.2 8 6.4 M2 9.6 5 12.8 8 9.6" fill="none"
-                      stroke="currentColor" stroke-width="1.6"
-                      stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-injection">Écrire au curseur</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-injection" data-opt="injection_enabled" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-punct">Ponctuation dictée</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-punct" data-opt="spoken_punctuation" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-fillers">Retirer les hésitations</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-fillers" data-opt="fillers" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-format">Nettoyage automatique</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-format" data-opt="auto_format" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-lexicon">Lexique du profil</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-lexicon" data-opt="lexicon" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-spacing">Typographie française</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-spacing" data-opt="french_spacing" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row">
-            <label for="opt-caps">Majuscules automatiques</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-caps" data-opt="capitalize" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-          <div class="row" id="llm-row">
-            <label for="opt-llm">Reformuler (modèle de langue)</label>
-            <span class="switch">
-              <input type="checkbox" id="opt-llm" data-opt="use_llm" />
-              <span class="knob" aria-hidden="true"></span>
-            </span>
-          </div>
-        </div>
-        <p id="llm-help" class="note hint" hidden>
-          Aucun moteur de reformulation configuré : renseignez <code>llm.command</code> dans
-          <code>settings.json</code> (voir le README).
-        </p>
-      </section>
-
-      <section class="sect">
         <details id="timings-panel" class="card details">
           <summary>
             <svg class="disclosure" viewBox="0 0 8 12" aria-hidden="true">
@@ -208,6 +144,122 @@
         </p>
       </footer>
     </main>
+
+    <!-- Réglages : un panneau par-dessus la fenêtre, ouvert par la roue
+         dentée. La fenêtre garde ainsi un seul sujet : la dernière dictée. -->
+    <div id="settings" class="panel" hidden>
+      <div class="panel-scrim" data-close></div>
+      <div class="panel-sheet" role="dialog" aria-modal="true"
+           aria-labelledby="settings-title">
+        <header class="panel-head" data-tauri-drag-region>
+          <h2 id="settings-title">Réglages</h2>
+          <button id="settings-close" class="icon-btn" type="button"
+                  aria-label="Fermer les réglages" title="Fermer">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"
+                 fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <div class="panel-body">
+          <h3>Dictée</h3>
+          <div class="card list">
+            <div class="row">
+              <span class="row-label" id="shortcut-label">Raccourci</span>
+              <button id="shortcut" class="keycap" type="button"
+                      aria-labelledby="shortcut-label"
+                      aria-describedby="shortcut-help">…</button>
+            </div>
+            <div class="row">
+              <label for="profile">Profil</label>
+              <span class="pop">
+                <select id="profile"></select>
+                <svg class="chev" viewBox="0 0 10 16" aria-hidden="true">
+                  <path d="M2 6.4 5 3.2 8 6.4 M2 9.6 5 12.8 8 9.6" fill="none"
+                        stroke="currentColor" stroke-width="1.6"
+                        stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-injection">Écrire au curseur</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-injection" data-opt="injection_enabled" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+          </div>
+          <p id="shortcut-help" class="note hint">
+            Cliquez sur le raccourci puis frappez la combinaison voulue.
+            <kbd>Échap</kbd> annule.
+          </p>
+          <p id="shortcut-error" class="note err-text" hidden></p>
+
+          <h3>Nettoyage du texte</h3>
+          <div class="card list">
+            <div class="row">
+              <label for="opt-punct">Ponctuation dictée</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-punct" data-opt="spoken_punctuation" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-fillers">Retirer les hésitations</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-fillers" data-opt="fillers" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-format">Nettoyage automatique</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-format" data-opt="auto_format" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-lexicon">Lexique du profil</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-lexicon" data-opt="lexicon" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-spacing">Typographie française</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-spacing" data-opt="french_spacing" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="row">
+              <label for="opt-caps">Majuscules automatiques</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-caps" data-opt="capitalize" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+          </div>
+
+          <h3>Reformulation</h3>
+          <div class="card list">
+            <div class="row" id="llm-row">
+              <label for="opt-llm">Modèle de langue</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-llm" data-opt="use_llm" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+          </div>
+          <p id="llm-help" class="note hint" hidden>
+            Aucun moteur de reformulation configuré : renseignez
+            <code>llm.command</code> dans <code>settings.json</code> (voir le README).
+          </p>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

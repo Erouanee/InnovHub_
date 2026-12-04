@@ -90,10 +90,13 @@ pub struct StateEvent {
 }
 
 /// Réglages modifiables en cours de session, depuis la barre des menus ou la
-/// fenêtre de résultat. Le reste (micro, raccourci, langue) demande un
+/// fenêtre de résultat. Le reste (micro, langue, modèle) demande un
 /// redémarrage et vit dans `Settings`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LiveOptions {
+    /// Raccourci de dictée, au format accepté par `Shortcut::from_str`
+    /// (« Alt+Space », « CmdOrCtrl+Shift+KeyD », « F13 »).
+    pub shortcut: String,
     pub profile: String,
     pub injection_enabled: bool,
     pub use_llm: bool,
@@ -103,6 +106,7 @@ pub struct LiveOptions {
 impl LiveOptions {
     fn from_settings(settings: &Settings) -> Self {
         Self {
+            shortcut: settings.shortcut.clone(),
             profile: settings.profile.clone(),
             injection_enabled: settings.injection.enabled,
             use_llm: settings.llm.enabled,
@@ -174,6 +178,9 @@ struct Inner {
     options: LiveOptions,
     last_result: Option<DictationResult>,
     last_error: Option<String>,
+    /// Vrai dès qu'un collage a échoué une fois : la fenêtre explique le repli
+    /// la première fois seulement, ensuite la pastille suffit.
+    fallback_notified: bool,
 }
 
 pub struct Controller {
@@ -205,6 +212,7 @@ impl Controller {
                 options: LiveOptions::from_settings(&settings),
                 last_result: None,
                 last_error: None,
+                fallback_notified: false,
             }),
             settings,
             config_dir,
@@ -298,6 +306,7 @@ impl Controller {
 
     fn persist(&self, options: &LiveOptions) {
         let mut settings = self.settings.clone();
+        settings.shortcut = options.shortcut.clone();
         settings.profile = options.profile.clone();
         settings.injection.enabled = options.injection_enabled;
         settings.llm.enabled = options.use_llm;
@@ -305,6 +314,23 @@ impl Controller {
         if let Err(e) = settings.save(&self.config_dir) {
             tracing::warn!("réglages non enregistrés : {e}");
         }
+    }
+
+    /// Retient le nouveau raccourci et l'enregistre dans `settings.json`.
+    ///
+    /// L'enregistrement auprès du système reste à l'appelant (`lib.rs`) : lui
+    /// seul tient le plugin de raccourcis, et il doit avoir réussi *avant*
+    /// qu'on écrive quoi que ce soit — sinon on retiendrait un raccourci qui
+    /// ne déclenche rien.
+    pub fn set_shortcut(&self, accelerator: String) -> LiveOptions {
+        let options = {
+            let mut inner = self.lock();
+            inner.options.shortcut = accelerator;
+            inner.options.clone()
+        };
+        self.persist(&options);
+        self.emit_state(self.lock().phase, None);
+        options
     }
 
     /// Erreur de démarrage (réglages, raccourci) à afficher dans la fenêtre.
@@ -428,13 +454,20 @@ impl Controller {
             match outcome {
                 Ok(Some(result)) => {
                     log_result(&result);
-                    let show = self.settings.show_result_window
-                        || matches!(result.injection, inject::Outcome::Clipboard { .. });
+                    // La fenêtre vole le focus : elle ne s'ouvre que si
+                    // l'utilisateur l'a demandée, ou la première fois qu'un
+                    // collage échoue — ça, il doit l'apprendre. Le presse-papiers
+                    // choisi volontairement n'est pas un incident : rien ne
+                    // s'ouvre, la pastille le dit.
+                    let fallback = matches!(result.injection, inject::Outcome::Clipboard { .. });
+                    let show =
+                        self.settings.show_result_window || (fallback && !inner.fallback_notified);
+                    inner.fallback_notified |= fallback;
                     // La pastille est étroite : elle reçoit un message court, le
                     // détail (permission manquante, écarts de fidélité) est dans
                     // la fenêtre de résultat.
                     let message = match &result.injection {
-                        inject::Outcome::Clipboard { .. } => {
+                        inject::Outcome::Clipboard { .. } | inject::Outcome::ClipboardOnly => {
                             Some("Texte dans le presse-papiers (Cmd+V)".to_owned())
                         }
                         _ => result.notice.clone(),

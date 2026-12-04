@@ -34,6 +34,10 @@ const profileSelect = $<HTMLSelectElement>("profile");
 const llmRow = $<HTMLElement>("llm-row");
 const llmHelp = $<HTMLElement>("llm-help");
 const meta = $<HTMLParagraphElement>("meta");
+const panel = $<HTMLElement>("settings");
+const panelOpen = $<HTMLButtonElement>("settings-open");
+const shortcutBtn = $<HTMLButtonElement>("shortcut");
+const shortcutError = $<HTMLParagraphElement>("shortcut-error");
 const timingsSummary = $<HTMLElement>("timings-summary");
 
 // La fenêtre est cachée, pas détruite : on garde la dernière dictée pour
@@ -43,6 +47,9 @@ let last: DictationResult | null = null;
 // Commande du sidecar de reformulation, relue à chaque instantané : elle décide
 // si la case « Reformuler » a un sens.
 let llmCommand = "";
+// Raccourci en vigueur, pour pouvoir le réafficher si une capture est annulée.
+let shortcut = "";
+let capturing = false;
 
 function renderModel(model: ModelStatus) {
   const labels: Record<ModelStatus["status"], string> = {
@@ -69,6 +76,8 @@ function injectionLabel(injection: InjectionOutcome): string {
       return "Écrit au curseur.";
     case "clipboard":
       return `Dans le presse-papiers (Cmd+V). ${injection.reason}`;
+    case "clipboard_only":
+      return "Dans le presse-papiers (Cmd+V).";
     case "disabled":
       return "Collage au curseur désactivé : le texte est ci-dessus.";
   }
@@ -123,7 +132,64 @@ function renderResult(result: DictationResult) {
     `enregistrées dont ${result.voiced_secs.toFixed(1)} s de parole`;
 }
 
+// Les modificateurs s'écrivent comme partout sur macOS ; la touche principale
+// arrive au format `KeyboardEvent.code`, que le parseur Rust accepte tel quel
+// mais qui ne se montre pas à l'utilisateur (« KeyD » plutôt que « D »).
+const MOD_SYMBOLS: Record<string, string> = {
+  cmd: "⌘",
+  command: "⌘",
+  super: "⌘",
+  cmdorctrl: "⌘",
+  cmdorcontrol: "⌘",
+  commandorctrl: "⌘",
+  commandorcontrol: "⌘",
+  ctrl: "⌃",
+  control: "⌃",
+  alt: "⌥",
+  option: "⌥",
+  shift: "⇧",
+};
+
+const KEY_LABELS: Record<string, string> = {
+  Space: "Espace",
+  Enter: "⏎",
+  Escape: "Échap",
+  Tab: "⇥",
+  Backspace: "⌫",
+  Delete: "⌦",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+};
+
+function keyLabel(token: string): string {
+  if (token in KEY_LABELS) return KEY_LABELS[token];
+  const letter = /^Key([A-Z])$/.exec(token);
+  if (letter) return letter[1];
+  const digit = /^Digit(\d)$/.exec(token);
+  if (digit) return digit[1];
+  return token;
+}
+
+function prettyShortcut(accelerator: string): string {
+  if (!accelerator) return "—";
+  const tokens = accelerator.split("+");
+  const key = keyLabel(tokens[tokens.length - 1]);
+  const mods = tokens
+    .slice(0, -1)
+    .map((m) => MOD_SYMBOLS[m.trim().toLowerCase()] ?? m)
+    .join("");
+  return mods + key;
+}
+
+function renderShortcut() {
+  shortcutBtn.textContent = prettyShortcut(shortcut);
+}
+
 function renderOptions(options: LiveOptions) {
+  shortcut = options.shortcut;
+  if (!capturing) renderShortcut();
   profileSelect.value = options.profile;
   const values: Record<string, boolean> = {
     injection_enabled: options.injection_enabled,
@@ -165,7 +231,7 @@ async function refresh() {
     snap.settings.mode === "push_to_talk"
       ? "maintenez"
       : "appuyez une fois pour démarrer, une fois pour arrêter";
-  $("hint").textContent = `Raccourci : ${snap.settings.shortcut} (${how}).`;
+  $("hint").textContent = `Raccourci : ${prettyShortcut(snap.options.shortcut)} (${how}).`;
 }
 
 viewGroup.addEventListener("change", () => {
@@ -182,6 +248,100 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-opt]")) {
     void patch({ [key]: box.checked } as OptionsPatch);
   });
 }
+
+function openPanel() {
+  panel.hidden = false;
+  panelOpen.setAttribute("aria-expanded", "true");
+  $<HTMLButtonElement>("settings-close").focus();
+}
+
+function closePanel() {
+  // Quitter le panneau en pleine capture laisserait l'app sans raccourci.
+  if (capturing) void endCapture(null);
+  panel.hidden = true;
+  panelOpen.setAttribute("aria-expanded", "false");
+  panelOpen.focus();
+}
+
+panelOpen.addEventListener("click", openPanel);
+$<HTMLButtonElement>("settings-close").addEventListener("click", closePanel);
+panel.querySelector("[data-close]")!.addEventListener("click", closePanel);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !panel.hidden && !capturing) closePanel();
+});
+
+const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "CapsLock"]);
+
+// Traduit une frappe en accélérateur Tauri, ou dit pourquoi elle ne convient pas.
+function accelerator(e: KeyboardEvent): { accel: string } | { error: string } {
+  if (!e.code) return { error: "Touche non reconnue." };
+  const mods: string[] = [];
+  if (e.metaKey) mods.push("Cmd");
+  if (e.ctrlKey) mods.push("Ctrl");
+  if (e.altKey) mods.push("Alt");
+  if (e.shiftKey) mods.push("Shift");
+  // Un raccourci global sans modificateur confisque la touche dans toutes les
+  // applications. Les touches F restent permises : c'est le cas d'usage des
+  // pédales et boutons programmables.
+  if (mods.length === 0 && !/^F\d{1,2}$/.test(e.code)) {
+    return { error: "Ajoutez ⌘, ⌥, ⌃ ou ⇧ — ou utilisez une touche F." };
+  }
+  return { accel: [...mods, e.code].join("+") };
+}
+
+function onCaptureKey(e: KeyboardEvent) {
+  // Rien ne doit filtrer vers la page pendant la capture.
+  e.preventDefault();
+  e.stopPropagation();
+  if (MODIFIER_KEYS.has(e.key)) return;
+  if (e.key === "Escape") {
+    void endCapture(null);
+    return;
+  }
+  const parsed = accelerator(e);
+  if ("error" in parsed) {
+    shortcutError.textContent = parsed.error;
+    shortcutError.hidden = false;
+    return;
+  }
+  void endCapture(parsed.accel);
+}
+
+async function beginCapture() {
+  if (capturing) return;
+  capturing = true;
+  shortcutBtn.dataset.capturing = "true";
+  shortcutBtn.textContent = "Frappez…";
+  shortcutError.hidden = true;
+  // Sans suspension, frapper le raccourci courant lancerait une dictée.
+  await invoke("capture_shortcut", { active: true });
+  window.addEventListener("keydown", onCaptureKey, true);
+}
+
+async function endCapture(accel: string | null) {
+  window.removeEventListener("keydown", onCaptureKey, true);
+  capturing = false;
+  delete shortcutBtn.dataset.capturing;
+
+  if (accel && accel !== shortcut) {
+    try {
+      // `set_shortcut` enregistre le nouveau raccourci avant de l'écrire : s'il
+      // revient sans erreur, il est déjà actif.
+      renderOptions(await invoke<LiveOptions>("set_shortcut", { accelerator: accel }));
+      shortcutError.hidden = true;
+      return;
+    } catch (e) {
+      shortcutError.textContent = String(e);
+      shortcutError.hidden = false;
+    }
+  }
+  // Abandon, doublon ou refus : on remet celui d'avant.
+  await invoke("capture_shortcut", { active: false });
+  renderShortcut();
+}
+
+shortcutBtn.addEventListener("click", () => void beginCapture());
 
 $<HTMLButtonElement>("open-accessibility").addEventListener("click", () => {
   void invoke("open_accessibility_settings");

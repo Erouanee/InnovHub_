@@ -46,6 +46,67 @@ fn set_options(
     options
 }
 
+/// Récupère le contrôleur, sans paniquer si l'état n'est pas encore posé.
+fn controller_of(app: &tauri::AppHandle) -> Result<Arc<Controller>, String> {
+    app.try_state::<Arc<Controller>>()
+        .map(|c| c.inner().clone())
+        .ok_or_else(|| "contrôleur indisponible".to_owned())
+}
+
+/// Change le raccourci de dictée sans redémarrer, et l'enregistre.
+///
+/// `async` n'est pas cosmétique. `register` et `unregister_all` font leur
+/// travail sur le thread principal et **attendent** la réponse ; or Tauri
+/// exécute les commandes synchrones sur ce même thread, ce qui donnerait un
+/// interblocage franc. Une commande `async` tourne sur le pool : elle peut
+/// attendre le thread principal sans le bloquer.
+#[tauri::command]
+async fn set_shortcut(app: tauri::AppHandle, accelerator: String) -> Result<LiveOptions, String> {
+    let wanted = accelerator
+        .parse::<Shortcut>()
+        .map_err(|_| format!("Raccourci « {accelerator} » illisible."))?;
+    let controller = controller_of(&app)?;
+    let previous = controller.options().shortcut;
+
+    let shortcuts = app.global_shortcut();
+    shortcuts.unregister_all().map_err(|e| e.to_string())?;
+    if let Err(e) = shortcuts.register(wanted) {
+        // Ne jamais laisser l'app sans raccourci : sans lui, plus aucune dictée
+        // n'est possible et l'utilisateur n'aurait aucun moyen de s'en sortir.
+        if let Ok(old) = previous.parse::<Shortcut>() {
+            let _ = shortcuts.register(old);
+        }
+        return Err(format!("Raccourci refusé par le système : {e}"));
+    }
+
+    // L'écriture vient après l'enregistrement : on ne retient jamais un
+    // raccourci qui ne déclenche rien.
+    let options = controller.set_shortcut(accelerator);
+    if let Some(items) = app.try_state::<TrayItems>() {
+        items.sync(&options);
+    }
+    Ok(options)
+}
+
+/// Suspend le raccourci global le temps que l'utilisateur en frappe un nouveau.
+///
+/// Sans cette suspension, appuyer sur le raccourci courant pendant la capture
+/// lancerait une dictée au lieu d'être enregistré comme une frappe.
+#[tauri::command]
+async fn capture_shortcut(app: tauri::AppHandle, active: bool) -> Result<(), String> {
+    let shortcuts = app.global_shortcut();
+    if active {
+        return shortcuts.unregister_all().map_err(|e| e.to_string());
+    }
+    // Capture abandonnée : on remet celui d'avant, s'il n'est pas déjà là.
+    let current = controller_of(&app)?.options().shortcut;
+    let shortcut = current.parse::<Shortcut>().map_err(|e| e.to_string())?;
+    if shortcuts.is_registered(shortcut) {
+        return Ok(());
+    }
+    shortcuts.register(shortcut).map_err(|e| e.to_string())
+}
+
 /// Ouvre le panneau Accessibilité des Réglages Système, requis pour le collage.
 #[tauri::command]
 fn open_accessibility_settings() -> Result<(), String> {
@@ -82,6 +143,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_status,
             set_options,
+            set_shortcut,
+            capture_shortcut,
             open_accessibility_settings
         ])
         .setup(|app| {
