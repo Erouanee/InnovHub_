@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "tauri": "tauri",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "cd src-tauri && cargo test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.0"
