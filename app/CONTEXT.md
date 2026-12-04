@@ -37,7 +37,7 @@ Phase 3 — reformulation vérifiée
 ## Arborescence clé
 
 ```
-mvp/
+app/
 ├── src-tauri/src/
 │   ├── lib.rs              # point d'entrée, commandes Tauri, init app + tracing
 │   ├── settings.rs         # settings.json (+ sections injection/formatting/llm)
@@ -71,7 +71,7 @@ mvp/
 ## Commandes essentielles
 
 ```bash
-cd mvp
+cd app
 
 # OBLIGATOIRE sur cette machine, chemin complet (voir « Environnement cassé »)
 export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
