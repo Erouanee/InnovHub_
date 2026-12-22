@@ -435,7 +435,7 @@ devient MIN-70 et MIN-71).*
 | MIN-76 | Démo interactive sur les **six profils** de l'app (Standard, Business, Santé, Juridique, Management, Tech) : ce que l'on dit, puis ce qui s'écrit, tapé à l'écran, avec les substitutions du lexique surlignées. Sorties réelles de `cargo run --example clean_text`, régénérées le 22 décembre. Onglets défilants sur mobile | ✅ |
 | MIN-77 | Sections Fonctionnement (quatre étapes et durées mesurées sur M5), Lexique (ponctuation dictée, vocabulaire des six profils), **Au quotidien** (historique conservé, temps gagné, aperçu du panneau Statistiques avec des données d'exemple déclarées comme telles), **Confidentialité** (six garanties et sortie réelle de `npm run check:offline`) | ✅ |
 | MIN-78 | FAQ dépliable : réseau, compatibilité, applications, IA, **preuve du zéro réseau**, **conservation des dictées**, langues, date de sortie | ✅ |
-| MIN-79 | Boutons de téléchargement marqués « Bientôt » : un clic explique ce qui manque (installeur signé et notarisé) au lieu de mener à un lien mort | ✅ |
+| MIN-79 | Boutons de téléchargement reliés au `.dmg` de la version 0.9.0 bêta (GitHub Releases, lien direct par tag car `/latest` ignore les pré-versions), guide d'installation en quatre étapes (Gatekeeper « Ouvrir quand même ») et lien vers les notes de version et l'empreinte SHA-256 | ✅ |
 | MIN-80 | Menu des langues dans la barre : français actif, English et Español annoncés « Bientôt », fermeture au clic extérieur et sur Échap | 🟡 |
 | MIN-81 | Animations coupées si `prefers-reduced-motion` (la démo s'affiche d'un coup), focus visible, marges de sécurité des écrans à encoche | ✅ |
 
