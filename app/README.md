@@ -74,14 +74,18 @@ l'utilisateur reste prioritaire. `--no-model` construit l'app seule (11 Mo).
 ./scripts/build-app.sh --dmg          # → release/Plume-<version>.dmg (~515 Mo)
 ```
 
-L'image contient `Plume.app` avec son modèle, un raccourci vers Applications pour
-l'installer d'un glisser-déposer, et un `Lisez-moi.txt`. Le script affiche son
+L'image contient `Plume.app` avec son modèle et un raccourci vers Applications,
+dans une fenêtre Finder aux couleurs du site : fond `dmg/background.tiff` (1× et
+2× Retina), grandes icônes posées sur leurs emplacements, icône de volume. La
+mise en page est enregistrée par Finder via AppleScript : la première fois,
+macOS demande d'autoriser le terminal à piloter Finder. Le fond se régénère
+depuis `dmg/background.html` avec `./scripts/make-dmg-background.sh`. Le script affiche son
 SHA-256, à recopier dans les notes de version. Une app installée depuis ce `.dmg`
 n'a **jamais** besoin du réseau, pas même au premier lancement.
 
 Tant que l'app n'est pas signée Developer ID et notarisée, macOS bloque sa
 première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir
-quand même ». Le `Lisez-moi.txt` l'explique.
+quand même ». Le fond de la fenêtre du `.dmg` le rappelle.
 
 Pourquoi passer par ce script plutôt que `npm run tauri build` : il force un
 identifiant de signature stable. Sans lui, `codesign` en invente un nouveau à

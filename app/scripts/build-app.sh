@@ -111,41 +111,70 @@ if [ "$DMG" -eq 1 ]; then
   trap 'rm -rf "$STAGE"' EXIT
   mkdir -p "$OUT_DIR"
 
-  # Contenu de l'image : l'app, un raccourci vers Applications pour l'installer
-  # d'un glisser-déposer, et la marche à suivre tant que l'app n'est pas
-  # notarisée (macOS bloque alors la première ouverture).
+  # Contenu de l'image : l'app et un raccourci vers Applications, posés sur un
+  # fond aux couleurs du site (dmg/background.tiff, régénéré par
+  # make-dmg-background.sh) qui rappelle aussi l'étape « Ouvrir quand même ».
+  VOL="Plume $VERSION"
+  if [ -e "/Volumes/$VOL" ]; then
+    echo "Un volume « $VOL » est déjà monté : éjectez-le avant de refaire le .dmg." >&2
+    exit 1
+  fi
   cp -R "$APP" "$STAGE/Plume.app"
   ln -s /Applications "$STAGE/Applications"
-  cat > "$STAGE/Lisez-moi.txt" <<EOF
-Plume $VERSION — dictée vocale 100 % locale pour Mac (Apple Silicon, macOS 13+)
+  mkdir "$STAGE/.background"
+  cp dmg/background.tiff "$STAGE/.background/background.tiff"
 
-INSTALLER
-  Glissez Plume dans le dossier Applications.
+  # 1. Image modifiable, le temps que Finder enregistre la mise en page.
+  RW="$STAGE.rw.dmg"
+  trap 'hdiutil detach "/Volumes/$VOL" -force >/dev/null 2>&1 || true; rm -rf "$STAGE" "$RW"' EXIT
+  hdiutil create -volname "$VOL" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
+  hdiutil attach "$RW" -readwrite -noverify -noautoopen >/dev/null
+  MNT="/Volumes/$VOL"
 
-PREMIÈRE OUVERTURE
-  Plume n'est pas encore notarisée par Apple : macOS bloque la première
-  ouverture et affiche « Plume ne peut pas être ouvert ».
-  1. Ouvrez Plume une première fois depuis Applications, puis fermez l'alerte.
-  2. Réglages Système › Confidentialité et sécurité : en bas, « Plume a été
-     bloquée… » › Ouvrir quand même. Confirmez.
-  macOS ne le redemandera plus.
+  # 2. Mise en page : fenêtre de 660 × 420 sans barre d'outils, grandes icônes
+  #    posées sur les emplacements dessinés dans le fond. Les noms y sont
+  #    dessinés en clair : Finder écrit les siens en noir sur un fond
+  #    personnalisé, invisibles sur les cartes noires. Finder l'enregistre
+  #    dans le .DS_Store du volume. Première fois : macOS demande d'autoriser
+  #    le terminal à piloter Finder.
+  osascript <<OSA
+tell application "Finder"
+  tell disk "$VOL"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 860, 568}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 112
+    set text size of opts to 13
+    set label position of opts to bottom
+    set shows item info of opts to false
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "Plume.app" of container window to {170, 206}
+    set position of item "Applications" of container window to {490, 206}
+    close
+    open
+    update without registering applications
+    delay 2
+    close
+  end tell
+end tell
+OSA
+  # Icône du volume : posée après Finder, qui retire un .VolumeIcon.icns
+  # présent avant son passage.
+  cp src-tauri/icons/icon.icns "$MNT/.VolumeIcon.icns"
+  SetFile -a C "$MNT" 2>/dev/null || true
+  sync
+  rm -rf "$MNT/.fseventsd"
+  hdiutil detach "$MNT" >/dev/null
 
-AUTORISATIONS
-  - Micro : demandé à la première dictée.
-  - Accessibilité (pour écrire au curseur) : Réglages Système ›
-    Confidentialité et sécurité › Accessibilité › cochez Plume.
-
-UTILISATION
-  Plume vit dans la barre des menus. Maintenez ⌥ Espace, parlez, relâchez.
-
-Le modèle de transcription est inclus : Plume n'a jamais besoin d'internet.
-EOF
-
+  # 3. Image finale compressée, en lecture seule.
   rm -f "$OUT"
   # ULFO (LZFSE) : lisible depuis macOS 10.11, plus rapide à créer et à ouvrir
   # que zlib. Le modèle, déjà quantifié, ne se compresse presque pas.
-  hdiutil create -volname "Plume $VERSION" -srcfolder "$STAGE" -fs HFS+ \
-    -format ULFO -ov "$OUT" >/dev/null
+  hdiutil convert "$RW" -format ULFO -ov -o "$OUT" >/dev/null
   SHA=$(shasum -a 256 "$OUT" | cut -d' ' -f1)
   echo
   echo "Image disque : $OUT ($(du -h "$OUT" | cut -f1))"

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- Source du fond de la fenêtre du .dmg. Régénérer avec ./scripts/make-dmg-background.sh :
+     la fenêtre fait 660 × 420 points, les icônes sont posées par build-app.sh aux
+     centres (170, 206) et (490, 206).
+     Finder écrit les noms en noir sur un fond personnalisé, même en mode sombre :
+     les cartes sont en noir pur pour les rendre invisibles, et les noms sont
+     dessinés ici, en clair, juste dessous. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  html, body { margin: 0; width: 660px; height: 420px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 52%, rgba(255,255,255,.055), transparent 70%),
+      #09090b;
+    color: #fafafa;
+    font-family: Inter, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Grain discret, comme le site. */
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 30%, transparent 85%);
+  }
+  .brand {
+    position: absolute; top: 26px; left: 0; right: 0;
+    display: flex; justify-content: center; align-items: center; gap: 7px;
+    color: #a1a1aa; font-family: "Instrument Serif", Georgia, serif; font-size: 17px;
+  }
+  h1 {
+    position: absolute; top: 58px; left: 0; right: 0; margin: 0;
+    text-align: center; font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400; font-size: 34px; letter-spacing: -.01em; line-height: 1;
+  }
+  h1 em { color: #d4d4d8; }
+  /* Emplacements des icônes : centres (170, 206) et (490, 206). */
+  .slot {
+    position: absolute; top: 132px; width: 172px; height: 192px; border-radius: 30px;
+    border: 1px solid #27272a; background: #000;
+  }
+  .slot.a { left: 84px; } .slot.b { left: 404px; }
+  .arrow { position: absolute; top: 190px; left: 262px; }
+  .name {
+    position: absolute; top: 290px; width: 172px; text-align: center;
+    font-size: 13px; font-weight: 500; color: #e4e4e7;
+  }
+  .name.a { left: 84px; } .name.b { left: 404px; }
+  .foot {
+    position: absolute; bottom: 26px; left: 0; right: 0; text-align: center;
+    font-size: 12px; line-height: 1.6; color: #71717a;
+  }
+  .foot b { font-weight: 500; color: #a1a1aa; }
+  .tags {
+    margin-top: 8px; font-family: "JetBrains Mono", monospace; font-size: 10px;
+    letter-spacing: .12em; text-transform: uppercase; color: #52525b;
+  }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1.5M7 8v8M11 5v14M15 9v6M19 11v2"/></svg>
+    Plume
+  </div>
+  <h1>Glissez Plume dans <em>Applications.</em></h1>
+  <div class="slot a"></div>
+  <div class="slot b"></div>
+  <div class="name a">Plume</div>
+  <div class="name b">Applications</div>
+  <svg class="arrow" width="136" height="32" viewBox="0 0 136 32" fill="none" stroke="#71717a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 16h112" stroke-dasharray="2 7"/>
+    <path d="M114 8l10 8-10 8"/>
+  </svg>
+  <div class="foot">
+    Première ouverture bloquée ? <b>Réglages Système › Confidentialité et sécurité › Ouvrir quand même</b>
+    <div class="tags">100 % hors-ligne · modèle inclus · aucun compte</div>
+  </div>
+</body>
+</html>
