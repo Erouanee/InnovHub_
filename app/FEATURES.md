@@ -15,8 +15,8 @@ prochains développements.
 | Version | MVP, phases 1 à 3 terminées, interface refondue, landing page |
 | Plateforme | macOS 13+, Apple Silicon (référence M5) |
 | Pile | Tauri 2, Rust, TypeScript, whisper.cpp (Metal) ; site en HTML statique |
-| Code | ~6 000 lignes, 18 modules Rust |
-| Tests | 111 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
+| Code | ~6 700 lignes, 19 modules Rust |
+| Tests | 141 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
 | Dernière mise à jour | 22 décembre 2026 |
 
 **Légende des statuts**
@@ -34,7 +34,7 @@ numérotation des mineures, et sa fiche majeure indique d'où elle vient.
 
 ## 1. Fonctionnalités majeures
 
-Vingt blocs. Chacun est une brique dont le retrait change ce que le produit est.
+Vingt-deux blocs. Chacun est une brique dont le retrait change ce que le produit est.
 
 | # | Fonctionnalité | Statut | Code |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Vingt blocs. Chacun est une brique dont le retrait change ce que le produit est.
 | MAJ-10 | Interface « hors du chemin » : barre des menus, pastille, fenêtre | ✅ | `tray.rs`, `ui.rs`, `src/` |
 | MAJ-11 | Confidentialité par conception | ✅ | transversal |
 | MAJ-12 | Configuration persistante et réglages à chaud | ✅ | `settings.rs`, `pipeline.rs` |
-| MAJ-13 | Historique des dictées de la session | ✅ | `src/main.ts` |
+| MAJ-13 | Historique des dictées, conservé d'une session à l'autre | ✅ | `history.rs`, `src/main.ts` |
 | MAJ-14 | Landing page du produit | ✅ | `webApp/index.html` |
 | MAJ-15 | Identité visuelle commune : app, site, icônes | ✅ | `src/main.css`, `assets/`, `icons/` |
 | MAJ-16 | Transparence du traitement : trois vues et écarts de fidélité | ✅ | `src/main.ts`, `postprocess.rs` |
@@ -58,6 +58,8 @@ Vingt blocs. Chacun est une brique dont le retrait change ce que le produit est.
 | MAJ-18 | Raccourci personnalisable par capture de frappe | ✅ | `lib.rs`, `src/main.ts` |
 | MAJ-19 | Diagnostic et guidage intégrés | ✅ | `inject.rs`, `src/main.ts` |
 | MAJ-20 | Intégration continue et build release | 🟡 | `.github/workflows/`, `build.rs`, `scripts/` |
+| MAJ-21 | Statistiques locales : temps gagné, mots, série | ✅ | `stats.rs`, `src/main.ts` |
+| MAJ-22 | « Zéro réseau » vérifié automatiquement | ✅ | `tests/zero_network.rs`, `scripts/check-no-network.sh` |
 
 ### MAJ-01 — Dictée déclenchée par raccourci global ✅
 
@@ -102,14 +104,17 @@ d'inventer** : c'est ce qui permet de l'activer par défaut sans vérification.
 
 Un profil porte un **lexique** de corrections sûres, appliquées même sans modèle
 de langue, et une **consigne** de reformulation. Six profils fournis et
-modifiables dans `profiles.json` : `general`, `email_pro` (RDV, PJ, CV,
-Cordialement), `medical` (Doliprane, Dafalgan, ECG, IRM, NFS, CRP, TSH…),
-`legal` (Code civil, Cour de cassation, Conseil d'État, RGPD, CNIL…), `meeting`
-(une idée par ligne en tirets ; OK, KPI, OKR, Q1–Q4…) et `tech` (API, JSON, SQL,
-GitHub, TypeScript, macOS…). Le lexique traverse les articles élidés
+modifiables dans `profiles.json` : **Standard** (`general`), **Business**
+(`email_pro` : RDV, PJ, CV, Cordialement), **Santé** (`medical` : Doliprane,
+Dafalgan, ECG, IRM, NFS, CRP, TSH…), **Juridique** (`legal` : Code civil, Cour de
+cassation, Conseil d'État, RGPD, CNIL…), **Management** (`meeting` : une idée par
+ligne en tirets ; OK, KPI, OKR, Q1–Q4…) et **Tech** (`tech` : API, JSON, SQL,
+GitHub, TypeScript, macOS…). L'historique et la fenêtre affichent ces noms, pas
+les identifiants. Le lexique traverse les articles élidés
 (« l'irm » → « l'IRM »). Un `profiles.json` créé par une version antérieure
-reçoit au lancement les profils fournis qui lui manquent, sans que les profils
-édités à la main soient modifiés. Le profil se change depuis la barre des menus ou
+reçoit au lancement les profils fournis qui lui manquent, et les noms restés à
+une ancienne valeur par défaut sont mis à jour ; un nom, une consigne ou un
+lexique modifiés à la main ne sont jamais touchés. Le profil se change depuis la barre des menus ou
 la fenêtre de résultat, sans redémarrage.
 
 ### MAJ-07 — Reformulation par modèle de langue 🟡
@@ -160,11 +165,12 @@ l'application cible.
 
 ### MAJ-11 — Confidentialité par conception ✅
 
-Quatre garanties vérifiables dans le code : **aucun code réseau** dans
-l'application (`lsof` ne montre aucune socket), **l'audio n'est jamais écrit sur
+Cinq garanties vérifiables dans le code : **aucun code réseau** dans
+l'application (vérifié automatiquement, MAJ-22), **l'audio n'est jamais écrit sur
 disque**, **aucun texte dicté dans les journaux** (durées et compteurs
-seulement), **aucune télémétrie**. Les limites connues — passage par le
-presse-papiers, effacement mémoire « au mieux », sidecar tiers — sont documentées
+seulement), **aucune télémétrie**, et **aucune dictée dans les historiques du
+presse-papiers** (Maccy, Raycast, Alfred, Paste : marqueurs nspasteboard.org,
+MIN-83). Les limites connues — passage par le presse-papiers, effacement mémoire « au mieux », sidecar tiers — sont documentées
 explicitement dans le README plutôt que passées sous silence.
 
 ### MAJ-12 — Configuration persistante et réglages à chaud ✅
@@ -174,7 +180,7 @@ chargement, réécrits de façon atomique. Le raccourci, le profil, l'écriture 
 curseur, la reformulation et les six options de nettoyage se changent depuis
 l'app et sont réenregistrés aussitôt, sans redémarrage.
 
-### MAJ-13 — Historique des dictées de la session ✅
+### MAJ-13 — Historique des dictées, conservé d'une session à l'autre ✅
 
 *Ex-MIN-69, en partie.* La colonne de droite de la fenêtre liste les dictées de
 la session, de la plus récente à la plus ancienne, comme une liste de
@@ -183,8 +189,16 @@ réaffiche une dictée passée avec ses trois vues et sa latence. Les dictées
 faites fenêtre fermée sont récupérées à sa réouverture ; un même résultat relu
 deux fois n'est pas dupliqué ; la liste est plafonnée à 200 entrées.
 
-L'historique vit **en mémoire seule** et disparaît à la fermeture de Plume —
-même règle que l'audio. Le cœur Rust ne garde toujours que la dernière dictée.
+*Ex-IDEA-07.* L'historique est **conservé d'une session à l'autre** : le cœur
+Rust ajoute chaque dictée à `history.json` (dossier de données de l'app), qui
+garde les 200 dernières avec leurs trois vues et leurs mesures. Le fichier est
+créé en `600` avant d'y écrire, pour n'être jamais lisible par un autre compte ;
+l'écriture est atomique, un fichier illisible est mis de côté en
+`history.json.bad`. Les dictées d'un autre jour sont datées (« hier 13:19 »,
+« 21 déc. »). Le réglage **Conserver l'historique** (actif par défaut) le
+désactive, et le désactiver **efface** le fichier, y compris s'il a été
+désactivé app fermée ; le bouton **Effacer** (deux clics) vide la liste et le
+fichier.
 
 ### MAJ-14 — Landing page du produit ✅
 
@@ -256,7 +270,7 @@ ouvre directement le bon panneau des Réglages Système), erreur de dictée.
 
 - **CI** (`.github/workflows/ci.yml`) : à chaque pull request et push sur `main`
   qui touche `app/`, build de l'interface (`tsc` + vite) sur Linux, puis
-  `clippy -D warnings` et les 111 tests sur macOS Apple Silicon, `target/` en
+  `clippy -D warnings` et les 141 tests sur macOS Apple Silicon, `target/` en
   cache. Le SDK du runner remplace celui figé pour la machine de dev.
 - **CD de la landing page** (`pages.yml`) : `webApp/` publiée sur GitHub Pages à
   chaque push sur `main` qui la touche.
@@ -267,6 +281,47 @@ ouvre directement le bon panneau des Réglages Système), erreur de dictée.
 *Pourquoi 🟡 :* GitHub Pages n'est pas encore activé sur le dépôt (Settings ›
 Pages › Source : GitHub Actions), et `cargo fmt --check` n'est pas dans la CI
 tant que le code n'a pas été reformaté.
+
+### MAJ-22 — « Zéro réseau » vérifié automatiquement ✅
+
+*Ex-TODO-10.* La promesse centrale devient une propriété testée, en deux couches :
+
+- **À chaque `cargo test`, donc en CI** (`tests/zero_network.rs`, 6 tests) : aucune
+  API réseau dans les sources (`std::net`, `NSURLSession`, `CFSocket`…) ; aucune
+  crate réseau parmi les dépendances directes ni dans l'arbre **réellement
+  compilé** (`cargo tree`) — `reqwest` et `hyper` figurent dans `Cargo.lock`, mais
+  Tauri ne les tire que pour d'autres systèmes ; tokio compilé sans `net` ; CSP
+  limitée à l'app et à l'IPC ; permissions Tauri toutes internes (`core:*`) ;
+  interface embarquée, serveur de développement local seulement. Chaque test a été
+  éprouvé en y injectant une faute (une ligne `std::net`, une origine externe dans
+  la CSP) : il échoue avec un message qui nomme le fichier et la faute.
+- **À la demande** (`npm run check:offline`) : le binaire n'importe aucune
+  fonction réseau du système (`nm -u` : ni `socket`, ni `connect`, ni
+  `getaddrinfo`, ni `NSURLSession`) ; une phrase est transcrite par Whisper avec
+  le réseau **coupé par le noyau** (`sandbox-exec (deny network*)`, avec un témoin
+  `curl` qui doit échouer) ; l'app lancée est surveillée par `lsof` pendant 10 s.
+
+*Limite dite :* le WKWebView délègue son réseau à un processus système
+(`com.apple.WebKit.Networking`) que `lsof` ne surveille pas ici ; c'est la CSP,
+testée, qui interdit à l'interface toute origine externe.
+
+### MAJ-21 — Statistiques locales ✅
+
+*Ex-TODO-09.* Un panneau, ouvert par l'icône de graphique de l'en-tête, montre ce
+que Plume fait gagner. Le chiffre mis en avant est le **temps gagné aujourd'hui** :
+la frappe des mêmes mots à 40 mots/min, moins le temps passé à parler et à
+attendre la transcription, jamais négatif. Viennent ensuite les mots, le nombre de
+dictées et la latence moyenne du jour, un graphique en barres des sept derniers
+jours, la **série** de jours consécutifs, et depuis le début : mots, temps gagné,
+part des dictées collées au curseur, part des reformulations écartées par la
+vérification de fidélité.
+
+Seulement des **compteurs par jour** dans `stats.json` (dossier de données de
+l'app) : jamais un mot du texte, ce que vérifie un test. Écriture atomique ; un
+fichier illisible est mis de côté en `stats.json.bad` plutôt qu'écrasé. Les jours
+sont comptés en heure locale (`localtime_r`, sans dépendance de dates), la série
+survit à une matinée sans dictée. Remise à zéro en deux clics, sans boîte de
+dialogue système, qui volerait le focus.
 
 ---
 
@@ -340,6 +395,7 @@ Le détail qui fait la différence entre une démo et un outil qu'on garde.
 | MIN-32 | Sauvegarde et restauration du presse-papiers après collage | ✅ |
 | MIN-33 | Délai réglable avant restauration (`paste_settle_ms`, 250 ms) : trop court, l'application cible collerait l'ancien contenu | ✅ |
 | MIN-34 | Presse-papiers non textuel (image, fichier) non reconstituable : le texte dicté y reste plutôt que de le vider | ✅ |
+| MIN-83 | Dictées exclues des gestionnaires d'historique du presse-papiers (standard nspasteboard.org) : `ConcealedType` sur tout texte dicté, `TransientType` en plus pendant un collage suivi d'une restauration, `RestoredType` sur le contenu remis en place. Texte et marqueurs déclarés ensemble, jamais le texte seul. Vérifié sur le presse-papiers réel | ✅ |
 
 ### Interface de l'application
 
@@ -367,9 +423,9 @@ devient MIN-70 et MIN-71).*
 |---|---|---|
 | MIN-74 | Page unique en HTML statique, ouverte telle quelle, sans build. Contrairement à l'app, elle charge Tailwind et les polices depuis des CDN | ✅ |
 | MIN-75 | Bandeau d'annonce et barre de navigation flottante ; les onglets Dictée / Confidentialité suivent la section visible (`IntersectionObserver`) | ✅ |
-| MIN-76 | Démo interactive sur trois cas (médical, email pro, prise de notes) : ce que l'on dit, puis ce qui s'écrit, tapé à l'écran, avec les substitutions du lexique surlignées. Sorties réelles de `cargo run --example clean_text` | ✅ |
-| MIN-77 | Sections Fonctionnement (quatre étapes et durées mesurées sur M5), Lexique (ponctuation dictée en tableau), Confidentialité (les quatre garanties de MAJ-11) | ✅ |
-| MIN-78 | FAQ dépliable : réseau, compatibilité, applications, IA, langues, date de sortie | ✅ |
+| MIN-76 | Démo interactive sur les **six profils** de l'app (Standard, Business, Santé, Juridique, Management, Tech) : ce que l'on dit, puis ce qui s'écrit, tapé à l'écran, avec les substitutions du lexique surlignées. Sorties réelles de `cargo run --example clean_text`, régénérées le 22 décembre. Onglets défilants sur mobile | ✅ |
+| MIN-77 | Sections Fonctionnement (quatre étapes et durées mesurées sur M5), Lexique (ponctuation dictée, vocabulaire des six profils), **Au quotidien** (historique conservé, temps gagné, aperçu du panneau Statistiques avec des données d'exemple déclarées comme telles), **Confidentialité** (six garanties et sortie réelle de `npm run check:offline`) | ✅ |
+| MIN-78 | FAQ dépliable : réseau, compatibilité, applications, IA, **preuve du zéro réseau**, **conservation des dictées**, langues, date de sortie | ✅ |
 | MIN-79 | Boutons de téléchargement marqués « Bientôt » : un clic explique ce qui manque (installeur signé et notarisé) au lieu de mener à un lien mort | ✅ |
 | MIN-80 | Menu des langues dans la barre : français actif, English et Español annoncés « Bientôt », fermeture au clic extérieur et sur Échap | 🟡 |
 | MIN-81 | Animations coupées si `prefers-reduced-motion` (la démo s'affiche d'un coup), focus visible, marges de sécurité des écrans à encoche | ✅ |
@@ -389,19 +445,20 @@ devient MIN-70 et MIN-71).*
 
 ### Qualité et tests
 
-**111 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
+**141 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
 sans interface. C'est ce qui permet de refactoriser sans peur et de vérifier une
 régression en moins d'une seconde.
 
 | # | Fonctionnalité | Statut |
 |---|---|---|
-| MIN-54 | Suite de 111 tests unitaires, lancée par `npm test` | ✅ |
+| MIN-54 | Suite de 141 tests unitaires, lancée par `npm test` | ✅ |
 | MIN-55 | Toute la logique métier en fonctions pures (`text`, `punctuation`, `format`, `profiles`, `fidelity`) : ni I/O ni état, donc testable sans matériel | ✅ |
 | MIN-56 | Faux sidecars en test : un sidecar mort, muet ou bavard est éprouvé sans lancer de modèle de langue | ✅ |
 | MIN-57 | Les pièges rencontrés sont verrouillés par un test (`audio_ctx_never_drops_below_the_floor`), pas seulement documentés | ✅ |
 | MIN-58 | Validation des réglages couverte : champs inconnus rejetés, JSON invalide signalé sans être écrasé, traversée de chemin dans le nom de modèle bloquée | ✅ |
 | MIN-59 | `cargo clippy --all-targets` silencieux, zéro warning — imposé en CI (`-D warnings`) | ✅ |
 | MIN-60 | Front en `tsc` strict : le build échoue sur une erreur de type | ✅ |
+| MIN-84 | Six tests « zéro réseau » (`tests/zero_network.rs`) et un script de preuve à l'exécution (`check-no-network.sh`), voir MAJ-22 | ✅ |
 | MIN-61 | Deux exemples exécutables (`clean_text`, `bench_stt`) pour éprouver une couche isolée à la main | ✅ |
 
 **Répartition mesurée** (`cargo test`, 4 décembre 2026) :
@@ -414,13 +471,16 @@ régression en moins d'une seconde.
 | `audio` | 11 | mixage mono, rééchantillonnage, VAD, silence numérique |
 | `settings` | 10 | chargement, validation, écriture, rétrocompatibilité phase 1 |
 | `punctuation` | 10 | ponctuation dictée et gardes anti-faux-positifs |
-| `profiles` | 14 | six profils, lexiques, élisions, `profiles.json` et sa mise à niveau |
+| `profiles` | 16 | six profils, lexiques, élisions, `profiles.json` et sa mise à niveau |
 | `llm` | 8 | protocole, délais, sidecar mort ou muet |
 | `stt` | 6 | `audio_ctx`, filtre d'hallucinations, comptage de mots |
 | `text` | 5 | repliage casse/accents, nombres en lettres |
 | `dictation` | 5 | machine à états push-to-talk / toggle |
-| `inject` | 4 | logique sans effet de bord (pas de collage réel en test) |
-| **Total** | **111** | |
+| `inject` | 6 | logique sans effet de bord, marqueurs d'historique (pas de collage réel en test) |
+| `stats` | 13 | dates locales, temps gagné, série, fichier corrompu, aucun texte enregistré |
+| `history` | 7 | ordre, plafond, identifiants, fichier en `600`, fichier corrompu, effacement |
+| `zero_network` | 6 | sources, dépendances compilées, CSP, permissions (test d'intégration) |
+| **Total** | **141** | |
 
 **Limites assumées de la couverture :** aucun test automatisé ne couvre la capture
 micro, le collage réel, la barre des menus ni les fenêtres — ces quatre couches
@@ -441,7 +501,6 @@ Base de départ pour les prochaines fonctionnalités.
 | TODO-01 | Validation du collage réel dans Mail, Word, TextEdit, champ de recherche | 🟡 |
 | TODO-02 | Mesure de la latence réelle de la reformulation sur un modèle 3B | ⬜ |
 | TODO-03 | Repli par saisie clavier caractère par caractère quand Cmd+V est intercepté (champs sécurisés) | ⬜ |
-| TODO-04 | Marqueurs `org.nspasteboard.ConcealedType` / `TransientType` contre les gestionnaires d'historique du presse-papiers | ⬜ |
 | TODO-05 | Jeu d'évaluation de 20+ dictées, pour régler les seuils de `fidelity.rs` sur des données plutôt qu'au jugé | ⬜ |
 
 ### Phase 4 — automatiser le contexte
@@ -479,8 +538,6 @@ l'affichage :
 
 | # | Sujet | Statut |
 |---|---|---|
-| TODO-09 | Métriques locales persistées : latence par dictée, mots par jour, taux de rejet de fidélité, rétention (les compteurs existent déjà, il reste à les écrire) | ⬜ |
-| TODO-10 | Test automatisé « zéro réseau » : app en bac à sable sans réseau, `lsof` à vide | ⬜ |
 | TODO-11 | Installeur `.dmg`, signature Developer ID, notarisation (règle aussi le rappel d'autorisation à chaque recompilation) | ⬜ |
 | TODO-12 | Optimisation de la latence de bout en bout | ⬜ |
 | TODO-13 | Intégration continue : tests, clippy et build front à chaque push (`.github/workflows/ci.yml`, macOS Apple Silicon) ; landing page publiée sur GitHub Pages (`pages.yml`). Reste : activer Pages sur le dépôt, et `cargo fmt --check` une fois le code reformaté | 🟡 |
@@ -495,7 +552,6 @@ l'affichage :
 | IDEA-03 | Commandes d'édition à la voix (« corrige le dernier mot », « efface la phrase ») |
 | IDEA-04 | Dictée multilingue ou détection automatique de langue |
 | IDEA-06 | Portage Windows / Linux (la couche injection est entièrement spécifique à macOS) |
-| IDEA-07 | Historique conservé d'une session à l'autre, sur disque et local, avec un bouton pour l'effacer (aujourd'hui : mémoire seule, MAJ-13) |
 
 ---
 
@@ -508,7 +564,8 @@ Utile à dire aussi clairement que ce qu'il fait.
 - **Aucune conformité réglementaire revendiquée.** RGPD, statut par rapport aux
   dispositifs médicaux, licences des modèles : à faire valider par un juriste
   avant toute diffusion.
-- **Pas de synchronisation, pas d'historique persistant.** Les dictées de la
-  session vivent en mémoire (MAJ-13) et disparaissent à la fermeture de Plume.
+- **Pas de synchronisation, ni d'historique hors de la machine.** L'historique
+  (MAJ-13) reste sur ce Mac, désactivable et effaçable ; les statistiques
+  (MAJ-21) ne sont que des compteurs. Rien n'est jamais envoyé.
 - **Pas d'icône dans le Dock, pas de fenêtre au lancement.** L'outil se veut
   invisible jusqu'à ce qu'on appuie sur le raccourci.

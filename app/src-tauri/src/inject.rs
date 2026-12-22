@@ -16,6 +16,19 @@
 //! Accessibilité. Sans autorisation, on s'arrête après l'étape 2 et on le dit
 //! clairement : le texte est dans le presse-papiers, Cmd+V suffit.
 //!
+//! # Rester hors des historiques du presse-papiers
+//!
+//! Une dictée peut contenir une note médicale ou un mot de passe : elle ne doit
+//! pas finir dans Maccy, Raycast, Alfred ou Paste, qui gardent tout ce qui passe
+//! par le presse-papiers. Chaque écriture porte donc les marqueurs du standard
+//! communautaire <http://nspasteboard.org>, que ces outils respectent :
+//!
+//! - `ConcealedType` sur tout texte dicté : à ne jamais enregistrer ;
+//! - `TransientType` en plus quand le texte ne fait que passer, le temps du
+//!   collage, avant restauration ;
+//! - `RestoredType` sur le contenu remis en place : l'utilisateur l'avait déjà,
+//!   l'historique ne doit pas le compter une seconde fois.
+//!
 //! # Garder le focus
 //!
 //! L'app est « Accessory » (pas d'icône dans le Dock) et la pastille flottante
@@ -66,7 +79,9 @@ pub fn insert(text: &str, cfg: &Injection) -> Result<Outcome, String> {
     tracing::info!("inject: lecture du presse-papiers");
     let backup = if cfg.preserve_clipboard { clipboard::read() } else { None };
     tracing::info!(had_text = backup.is_some(), "inject: écriture du texte");
-    clipboard::write(text)?;
+    // Restauration prévue : le texte ne fait que passer.
+    let mark = if backup.is_some() { Mark::Transient } else { Mark::Dictation };
+    clipboard::write(text, mark)?;
 
     tracing::info!("inject: collage");
     if let Err(reason) = paste() {
@@ -84,7 +99,7 @@ pub fn insert(text: &str, cfg: &Injection) -> Result<Outcome, String> {
         // vider le presse-papiers de l'utilisateur.
         if let Some(previous) = backup {
             tracing::info!("inject: restauration du presse-papiers");
-            let _ = clipboard::write(&previous);
+            let _ = clipboard::write(&previous, Mark::Restored);
         }
     }
     tracing::info!("inject: terminé");
@@ -96,7 +111,7 @@ pub fn insert(text: &str, cfg: &Injection) -> Result<Outcome, String> {
 /// Utilisé quand l'utilisateur a décoché « Écrire au curseur » : le texte doit
 /// rester récupérable d'un Cmd+V, sinon la dictée serait perdue.
 pub fn clipboard_only(text: &str) -> Result<Outcome, String> {
-    clipboard::write(text)?;
+    clipboard::write(text, Mark::Dictation)?;
     Ok(Outcome::ClipboardOnly)
 }
 
@@ -114,14 +129,73 @@ fn paste() -> Result<(), String> {
     platform::paste()
 }
 
+/// Ce que l'on dit aux gestionnaires d'historique du presse-papiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    /// Texte dicté qui reste dans le presse-papiers : à ne pas enregistrer.
+    Dictation,
+    /// Texte dicté posé le temps d'un collage, puis remplacé.
+    Transient,
+    /// Ancien contenu de l'utilisateur, remis en place après le collage.
+    Restored,
+}
+
+const CONCEALED: &str = "org.nspasteboard.ConcealedType";
+const TRANSIENT: &str = "org.nspasteboard.TransientType";
+const RESTORED: &str = "org.nspasteboard.RestoredType";
+
+impl Mark {
+    /// Types de marqueur à déclarer à côté du texte.
+    fn markers(self) -> &'static [&'static str] {
+        match self {
+            Mark::Dictation => &[CONCEALED],
+            Mark::Transient => &[CONCEALED, TRANSIENT],
+            Mark::Restored => &[RESTORED],
+        }
+    }
+}
+
 mod clipboard {
+    use super::Mark;
+
     /// Lit le presse-papiers. `None` s'il ne contient pas de texte : ce n'est
     /// pas une erreur, seulement une sauvegarde impossible.
     pub fn read() -> Option<String> {
         arboard::Clipboard::new().ok()?.get_text().ok()
     }
 
-    pub fn write(text: &str) -> Result<(), String> {
+    /// Écrit le texte et ses marqueurs en une seule déclaration de types : un
+    /// gestionnaire d'historique qui lit pendant l'écriture voit déjà les
+    /// marqueurs, jamais le texte seul.
+    #[cfg(target_os = "macos")]
+    pub fn write(text: &str, mark: Mark) -> Result<(), String> {
+        use objc2::rc::autoreleasepool;
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+        use objc2_foundation::{NSArray, NSString};
+
+        autoreleasepool(|_| {
+            let pasteboard = NSPasteboard::generalPasteboard();
+            // SAFETY : constante AppKit, initialisée au chargement du framework.
+            let string_type = unsafe { NSPasteboardTypeString };
+            let markers: Vec<_> = mark.markers().iter().map(|m| NSString::from_str(m)).collect();
+            let mut types: Vec<&NSString> = vec![string_type];
+            types.extend(markers.iter().map(|m| &**m));
+            // SAFETY : aucun propriétaire, donc aucun rappel à fournir.
+            unsafe { pasteboard.declareTypes_owner(&NSArray::from_slice(&types), None) };
+            if !pasteboard.setString_forType(&NSString::from_str(text), string_type) {
+                return Err("écriture dans le presse-papiers impossible".to_owned());
+            }
+            // Un marqueur sans contenu suffit : c'est sa présence qui compte.
+            let empty = NSString::from_str("");
+            for marker in &markers {
+                pasteboard.setString_forType(&empty, marker);
+            }
+            Ok(())
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn write(text: &str, _mark: Mark) -> Result<(), String> {
         let mut clipboard = arboard::Clipboard::new().map_err(|e| format!("presse-papiers inaccessible : {e}"))?;
         clipboard
             .set_text(text.to_owned())
@@ -299,6 +373,20 @@ mod tests {
         assert_eq!(json, r#"{"status":"pasted"}"#);
         let json = serde_json::to_string(&Outcome::Clipboard { reason: "x".into() }).expect("sérialisation");
         assert_eq!(json, r#"{"status":"clipboard","reason":"x"}"#);
+    }
+
+    #[test]
+    fn every_dictation_is_hidden_from_clipboard_history() {
+        assert!(Mark::Dictation.markers().contains(&CONCEALED));
+        assert!(Mark::Transient.markers().contains(&CONCEALED));
+        assert!(Mark::Transient.markers().contains(&TRANSIENT));
+    }
+
+    #[test]
+    fn restored_content_is_not_concealed_but_flagged_as_restored() {
+        // L'utilisateur avait copié ce contenu lui-même : le masquer après coup
+        // le ferait disparaître de son historique.
+        assert_eq!(Mark::Restored.markers(), &[RESTORED]);
     }
 
     #[test]

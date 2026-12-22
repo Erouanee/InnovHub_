@@ -825,8 +825,9 @@ footer #hint {
   display: block;
 }
 
-/* Chronomètre et roue forment un groupe : moins d'écart que le reste de
-   l'en-tête. */
+/* Graphique, chronomètre et roue forment un groupe : moins d'écart que le
+   reste de l'en-tête. */
+#stats-open + #timings-open,
 #timings-open + #settings-open {
   margin-left: -8px;
 }
@@ -961,6 +962,10 @@ footer #hint {
 }
 
 .history-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex: none;
   margin: 0;
   padding: 11px 18px 13px;
@@ -978,6 +983,157 @@ footer #hint {
   background-clip: content-box;
   border: 3px solid transparent;
   border-radius: 999px;
+}
+
+/* Bouton discret, au fil du texte : l'effacement ne doit pas attirer l'œil. */
+.link-btn {
+  padding: 2px 8px;
+  border-color: transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.link-btn:hover:not(:disabled) {
+  border-color: var(--line-2);
+  color: var(--fg);
+}
+
+.link-btn:disabled {
+  visibility: hidden;
+}
+
+.link-btn[data-armed="true"] {
+  border-color: var(--err-line);
+  background: var(--err-bg);
+  color: var(--err-fg);
+}
+
+/* ── Statistiques (panneau du graphique) ───────────────────────────────── */
+
+.stat-kicker {
+  margin: 0 2px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+/* Le chiffre héros : une seule grande valeur, en serif comme la marque. */
+.stat-hero {
+  margin: 4px 2px 2px;
+  font-family: var(--serif);
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-hero-note {
+  margin: 6px 2px 0;
+  color: var(--fg-2);
+}
+
+.bars-fig {
+  margin: 0 0 10px;
+  padding: 14px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0f0f11;
+}
+
+/* Sept colonnes : valeur, barre ancrée sur la ligne de base, jour. */
+.bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  height: 128px;
+}
+
+.bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  /* Cible de survol plus large que la barre elle-même. */
+  padding: 0 4px;
+  border-radius: 8px;
+}
+
+.bar-col:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.bar-value {
+  position: absolute;
+  bottom: calc(var(--h) + 3px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.bar-col:hover .bar-value,
+.bar-col[data-today="true"] .bar-value {
+  opacity: 1;
+}
+
+.bar-track {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  /* Place pour la valeur au-dessus de la plus haute barre. */
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.bar {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(22px, 70%);
+  transform: translateX(-50%);
+  height: var(--h);
+  border-radius: 4px 4px 0 0;
+  background: var(--fg-3);
+  transition: height 200ms ease;
+}
+
+/* Aujourd'hui porte l'accent, le blanc ; les jours passés restent en retrait. */
+.bar-col[data-today="true"] .bar,
+.bar-col[data-today="true"]:hover .bar {
+  background: var(--cta);
+}
+
+.bar-col:hover .bar {
+  background: var(--fg-1);
+}
+
+.bar-day {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--fg-3);
+}
+
+.bar-col[data-today="true"] .bar-day {
+  color: var(--fg);
+}
+
+.stats-actions {
+  margin: 14px 0 0;
+}
+
+#stats-reset[data-armed="true"] {
+  border-color: var(--err-line);
+  background: var(--err-bg);
+  color: var(--err-fg);
 }
 
 /* ── Panneaux (réglages, latence) ───────────────────────────────────────── */
@@ -1060,7 +1216,9 @@ footer #hint {
 
 .panel-body .card + h3,
 .panel-body .hint + h3,
-.panel-body .err-text + h3 {
+.panel-body .err-text + h3,
+.panel-body .timings + h3,
+.panel-body .stat-hero-note + h3 {
   margin-top: 26px;
 }
 

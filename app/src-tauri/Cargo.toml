@@ -27,6 +27,17 @@ zeroize = "1"
 # Presse-papiers, pour l'injection au curseur. `default-features = false`
 # écarte le support des images, inutile ici et lourd (crate `image`).
 arboard = { version = "3", default-features = false }
+# Date locale des statistiques (`localtime_r`), déjà compilée pour les autres crates.
+libc = "0.2"
+
+# Presse-papiers macOS manipulé directement, pour y poser les marqueurs
+# nspasteboard.org (masqué, transitoire, restauré) qu'arboard ne sait pas tous
+# écrire. Ces crates sont déjà tirées par tauri et arboard : rien de neuf à
+# compiler, seulement des fonctionnalités déjà actives.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }
 
 [dev-dependencies]
 hound = "3"

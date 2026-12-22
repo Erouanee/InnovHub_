@@ -62,7 +62,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             id: DEFAULT_PROFILE.into(),
-            label: "Général".into(),
+            label: "Standard".into(),
             prompt: prompt(STYLE_GENERAL),
             lexicon: Vec::new(),
         }
@@ -104,6 +104,16 @@ noms de fonctions, de variables, de fichiers, de commandes, les numéros de vers
 anglais : ne les traduis pas et n'en change pas la casse. N'ajoute aucune explication, aucun exemple \
 de code et aucune étape absents du texte.";
 
+/// Noms par défaut des versions précédentes, par identifiant : un profil qui
+/// porte encore l'un d'eux n'a pas été renommé par l'utilisateur.
+const PREVIOUS_LABELS: [(&str, &str); 5] = [
+    ("general", "Général"),
+    ("email_pro", "Mail professionnel"),
+    ("medical", "Note clinique"),
+    ("meeting", "Compte rendu de réunion"),
+    ("tech", "Note technique"),
+];
+
 fn prompt(style: &str) -> String {
     format!("{PROMPT_COMMON}\n{style}")
 }
@@ -121,13 +131,13 @@ impl Default for ProfileSet {
                 Profile::default(),
                 Profile {
                     id: "email_pro".into(),
-                    label: "Mail professionnel".into(),
+                    label: "Business".into(),
                     prompt: prompt(STYLE_EMAIL),
                     lexicon: vec![r("rdv", "RDV"), r("pj", "PJ"), r("cv", "CV"), r("cordialement", "Cordialement")],
                 },
                 Profile {
                     id: "medical".into(),
-                    label: "Note clinique".into(),
+                    label: "Santé".into(),
                     prompt: prompt(STYLE_MEDICAL),
                     lexicon: vec![
                         r("doliprane", "Doliprane"),
@@ -164,7 +174,7 @@ impl Default for ProfileSet {
                 },
                 Profile {
                     id: "meeting".into(),
-                    label: "Compte rendu de réunion".into(),
+                    label: "Management".into(),
                     prompt: prompt(STYLE_MEETING),
                     lexicon: vec![
                         r("ok", "OK"),
@@ -180,7 +190,7 @@ impl Default for ProfileSet {
                 },
                 Profile {
                     id: "tech".into(),
-                    label: "Note technique".into(),
+                    label: "Tech".into(),
                     prompt: prompt(STYLE_TECH),
                     lexicon: vec![
                         r("api", "API"),
@@ -245,19 +255,30 @@ impl ProfileSet {
         self.profiles.iter().any(|p| p.id == id)
     }
 
-    /// Ajoute à la fin les profils fournis dont l'identifiant est absent.
-    /// Les profils déjà présents, même modifiés à la main, ne sont pas touchés.
-    /// Renvoie `true` si la liste a changé.
+    /// Met un fichier ancien au niveau des profils fournis :
+    ///
+    /// - ajoute à la fin les profils fournis dont l'identifiant est absent ;
+    /// - renomme un profil fourni dont le nom est resté à une ancienne valeur
+    ///   par défaut (« Général » → « Standard »).
+    ///
+    /// Un nom choisi par l'utilisateur, une consigne ou un lexique modifiés ne
+    /// sont jamais touchés. Renvoie `true` si quelque chose a changé.
     ///
     /// Contrepartie assumée : un profil fourni que l'utilisateur a supprimé du
     /// fichier revient au lancement suivant.
-    pub fn add_missing_defaults(&mut self) -> bool {
-        let missing: Vec<Profile> = Self::default()
-            .profiles
-            .into_iter()
-            .filter(|d| !self.contains(&d.id))
-            .collect();
-        let changed = !missing.is_empty();
+    pub fn upgrade_defaults(&mut self) -> bool {
+        let defaults = Self::default().profiles;
+        let mut changed = false;
+        for p in &mut self.profiles {
+            let Some(d) = defaults.iter().find(|d| d.id == p.id) else { continue };
+            let stale = PREVIOUS_LABELS.iter().any(|(id, old)| *id == p.id && *old == p.label);
+            if stale && p.label != d.label {
+                p.label = d.label.clone();
+                changed = true;
+            }
+        }
+        let missing: Vec<Profile> = defaults.into_iter().filter(|d| !self.contains(&d.id)).collect();
+        changed |= !missing.is_empty();
         self.profiles.extend(missing);
         changed
     }
@@ -270,7 +291,7 @@ impl ProfileSet {
                     .map_err(|source| ProfileError::Parse { path: path.clone(), source })?;
                 // Valider avant d'écrire : un fichier invalide ne doit pas être réécrit.
                 set.validate()?;
-                if set.add_missing_defaults() {
+                if set.upgrade_defaults() {
                     set.save(dir)?;
                 }
                 set
@@ -462,8 +483,27 @@ mod tests {
     #[test]
     fn complete_file_is_left_unchanged() {
         let mut set = ProfileSet::default();
-        assert!(!set.add_missing_defaults());
+        assert!(!set.upgrade_defaults());
         assert_eq!(set, ProfileSet::default());
+    }
+
+    #[test]
+    fn default_labels_are_the_six_categories() {
+        let labels: Vec<String> = ProfileSet::default().profiles.into_iter().map(|p| p.label).collect();
+        assert_eq!(labels, ["Standard", "Business", "Santé", "Juridique", "Management", "Tech"]);
+    }
+
+    #[test]
+    fn old_default_labels_are_renamed_but_custom_ones_kept() {
+        let mut set = ProfileSet::default();
+        set.profiles[0].label = "Général".into();
+        set.profiles[2].label = "Mon cabinet".into();
+        set.profiles[4].label = "Compte rendu de réunion".into();
+        assert!(set.upgrade_defaults());
+        assert_eq!(set.get("general").label, "Standard");
+        assert_eq!(set.get("medical").label, "Mon cabinet", "nom choisi par l'utilisateur");
+        assert_eq!(set.get("meeting").label, "Management");
+        assert!(!set.upgrade_defaults(), "une seconde passe ne change plus rien");
     }
 
     #[test]
