@@ -279,8 +279,9 @@ ouvre directement le bon panneau des Réglages Système), erreur de dictée.
   macOS révoque l'autorisation Accessibilité à chaque build.
 - **Distribution** (`scripts/build-app.sh --dmg`) : `release/Plume-0.9.0.dmg`
   (~515 Mo), **modèle Whisper embarqué** dans `Contents/Resources/models/`
-  après vérification SHA-256, raccourci vers Applications, `Lisez-moi.txt` qui
-  explique la première ouverture d'une app non notarisée. L'app cherche le
+  après vérification SHA-256, raccourci vers Applications, fenêtre Finder
+  aux couleurs du site (fond Retina `dmg/background.tiff` qui rappelle l'étape
+  « Ouvrir quand même », icônes placées, icône de volume). L'app cherche le
   modèle chez l'utilisateur, puis dans ses ressources (`stt::locate_model`) :
   une app installée n'a jamais besoin du réseau. Vérifié en lançant l'app depuis
   l'image montée avec un dossier personnel vierge : modèle embarqué retenu et
