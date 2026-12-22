@@ -83,12 +83,13 @@ export interface LiveOptions {
   profile: string;
   injection_enabled: boolean;
   use_llm: boolean;
+  keep_history: boolean;
   formatting: Formatting;
 }
 
 // Modification partielle : seules les clés présentes sont appliquées.
 export type OptionsPatch = Partial<
-  Pick<LiveOptions, "profile" | "injection_enabled" | "use_llm"> & Formatting
+  Pick<LiveOptions, "profile" | "injection_enabled" | "use_llm" | "keep_history"> & Formatting
 >;
 
 export interface ProfileInfo {
@@ -113,6 +114,41 @@ export interface StatusSnapshot {
   accessibility: boolean;
   last_result: DictationResult | null;
   last_error: string | null;
+}
+
+// src-tauri/src/history.rs — dictée conservée d'une session à l'autre.
+export interface HistoryEntry {
+  id: number;
+  at_ms: number;
+  result: DictationResult;
+}
+
+// src-tauri/src/stats.rs — compteurs seulement, jamais de texte.
+export interface StatsTotals {
+  dictations: number;
+  words: number;
+  speech_secs: number;
+  saved_secs: number;
+  avg_latency_ms: number;
+  pasted: number;
+  fidelity_checked: number;
+  fidelity_rejected: number;
+}
+
+export interface StatsDayPoint {
+  date: string; // AAAA-MM-JJ
+  words: number;
+  dictations: number;
+}
+
+export interface StatsSummary {
+  today: StatsTotals;
+  week: StatsTotals;
+  all_time: StatsTotals;
+  recent: StatsDayPoint[];
+  streak_days: number;
+  since: string | null;
+  typing_wpm: number;
 }
 
 export const EVT_STATE = "dictation-state";

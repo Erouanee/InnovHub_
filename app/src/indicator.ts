@@ -15,7 +15,7 @@ function show(state: string, text: string, autoHideMs?: number) {
 await listen<StateEvent>(EVT_STATE, ({ payload }) => {
   switch (payload.phase) {
     case "recording":
-      show("recording", "Écoute…");
+      show("recording", "Plume vous écoute…");
       break;
     case "processing":
       show("processing", payload.message ?? "Transcription…");

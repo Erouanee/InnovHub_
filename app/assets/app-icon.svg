@@ -1,52 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Plume">
+  <!-- Même tuile que dans l'en-tête de l'app et que les cartes de la landing
+       page : fond zinc #18181B, filet #27272A, plume blanche.
+       Plume : bi-feather (Bootstrap Icons, MIT), 47 % de la tuile.
+       Tuile : grille d'icône macOS, 824 px utiles centrés dans 1024. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5E6878"/>
-      <stop offset="0.55" stop-color="#333B49"/>
-      <stop offset="1" stop-color="#191D25"/>
-    </linearGradient>
-    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="240" y1="200" x2="790" y2="830">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#DDE3EF"/>
-    </linearGradient>
-
-    <!-- Les barbes sont creusées au masque : le fond est un dégradé, on ne peut
-         pas les peindre par-dessus sans trahir la couleur. -->
-    <mask id="barbs" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800">
-      <rect x="-400" y="-400" width="800" height="800" fill="#fff"/>
-      <g stroke="#000" stroke-width="18" fill="none" stroke-linecap="round">
-        <path d="M16 152 L 168 74"/>
-        <path d="M16 88 L 172 6"/>
-        <path d="M16 24 L 164 -62"/>
-        <path d="M16 -40 L 140 -136"/>
-        <path d="M16 -104 L 104 -196"/>
-        <path d="M-16 140 L -140 70"/>
-        <path d="M-16 78 L -146 6"/>
-        <path d="M-16 16 L -138 -66"/>
-        <path d="M-16 -46 L -116 -140"/>
-        <path d="M-16 -108 L -86 -196"/>
-      </g>
-    </mask>
+    <!-- Halo très léger en haut, comme sur la landing page : la tuile ne
+         paraît pas trouée sur un Dock sombre. -->
+    <radialGradient id="halo" cx="0.5" cy="0" r="0.9">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
-  <rect x="66.5" y="66.5" width="891" height="891" rx="205.5" fill="none"
-        stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="5"/>
-
-  <g transform="translate(512 512) rotate(25) scale(1.05) translate(-13.5 -5)">
-    <g fill="url(#ink)">
-      <g mask="url(#barbs)">
-        <!-- Demi-vexille droit : le plus large, il donne l'asymétrie de la plume. -->
-        <path d="M14 -246 C 82 -166 131 -62 131 2 C 131 80 72 146 14 176 Z"/>
-        <!-- Demi-vexille gauche, plus étroit. -->
-        <path d="M-14 -246 C -66 -168 -104 -68 -104 -6 C -104 66 -58 138 -14 170 Z"/>
-      </g>
-      <!-- Rachis fuselé, prolongé en calamus sous le vexille. -->
-      <path d="M0 -252
-               C 6 -150 10 -40 10 118
-               L 7 228 Q 0 266 -7 228
-               L -10 118
-               C -10 -40 -6 -150 0 -252 Z"/>
-    </g>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#18181B"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#halo)"/>
+  <rect x="104" y="104" width="816" height="816" rx="181" fill="none"
+        stroke="#3F3F46" stroke-width="8"/>
+  <g transform="translate(318.36 318.36) scale(24.205)" fill="#FAFAFA">
+    <path d="M15.807.531c-.174-.177-.41-.289-.64-.363a3.8 3.8 0 0 0-.833-.15c-.62-.049-1.394 0-2.252.175C10.365.545 8.264 1.415 6.315 3.1S3.147 6.824 2.557 8.523c-.294.847-.44 1.634-.429 2.268.005.316.05.62.154.88q.025.061.056.122A68 68 0 0 0 .08 15.198a.53.53 0 0 0 .157.72.504.504 0 0 0 .705-.16 68 68 0 0 1 2.158-3.26c.285.141.616.195.958.182.513-.02 1.098-.188 1.723-.49 1.25-.605 2.744-1.787 4.303-3.642l1.518-1.55a.53.53 0 0 0 0-.739l-.729-.744 1.311.209a.5.5 0 0 0 .443-.15l.663-.684c.663-.68 1.292-1.325 1.763-1.892.314-.378.585-.752.754-1.107.163-.345.278-.773.112-1.188a.5.5 0 0 0-.112-.172M3.733 11.62C5.385 9.374 7.24 7.215 9.309 5.394l1.21 1.234-1.171 1.196-.027.03c-1.5 1.789-2.891 2.867-3.977 3.393-.544.263-.99.378-1.324.39a1.3 1.3 0 0 1-.287-.018Zm6.769-7.22c1.31-1.028 2.7-1.914 4.172-2.6a7 7 0 0 1-.4.523c-.442.533-1.028 1.134-1.681 1.804l-.51.524zm3.346-3.357C9.594 3.147 6.045 6.8 3.149 10.678c.007-.464.121-1.086.37-1.806.533-1.535 1.65-3.415 3.455-4.976 1.807-1.561 3.746-2.36 5.31-2.68a8 8 0 0 1 1.564-.173"/>
   </g>
 </svg>

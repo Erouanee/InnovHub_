@@ -5,12 +5,15 @@ import {
   EVT_STATE,
   type DictationResult,
   type FidelityReport,
+  type HistoryEntry,
   type InjectionOutcome,
   type IssueKind,
   type LiveOptions,
   type ModelStatus,
   type OptionsPatch,
   type StateEvent,
+  type StatsSummary,
+  type StatsTotals,
   type StatusSnapshot,
 } from "./types";
 
@@ -41,6 +44,9 @@ const shortcutError = $<HTMLParagraphElement>("shortcut-error");
 const timingsSummary = $<HTMLElement>("timings-summary");
 const timingsPanel = $<HTMLElement>("timings-panel");
 const timingsOpen = $<HTMLButtonElement>("timings-open");
+const statsPanel = $<HTMLElement>("stats-panel");
+const statsOpen = $<HTMLButtonElement>("stats-open");
+const statsReset = $<HTMLButtonElement>("stats-reset");
 
 // La fenêtre est cachée, pas détruite : on garde la dernière dictée pour
 // pouvoir basculer entre texte final, texte nettoyé et transcription brute
@@ -58,12 +64,20 @@ let selectedId: number | null = null;
 const historyList = $<HTMLOListElement>("history-list");
 const historyEmpty = $<HTMLElement>("history-empty");
 const historyCount = $<HTMLElement>("history-count");
+const historyFootText = $<HTMLElement>("history-foot-text");
+const historyClear = $<HTMLButtonElement>("history-clear");
+// Dernière dictée effacée par l'utilisateur : le cœur de l'app la garde comme
+// « dernier résultat », il ne faut pas qu'un instantané la fasse revenir.
+let cleared: DictationResult | null = null;
 // Commande du sidecar de reformulation, relue à chaque instantané : elle décide
 // si la case « Reformuler » a un sens.
 let llmCommand = "";
 // Raccourci en vigueur, pour pouvoir le réafficher si une capture est annulée.
 let shortcut = "";
 let capturing = false;
+// Nom affiché de chaque profil (« medical » → « Santé »), relu à chaque instantané.
+const profileLabels = new Map<string, string>();
+const profileName = (id: string) => profileLabels.get(id) ?? id;
 
 function renderModel(model: ModelStatus) {
   const labels: Record<ModelStatus["status"], string> = {
@@ -145,7 +159,7 @@ function renderResult(result: DictationResult) {
 
   renderFidelity(result.fidelity, result.reformatted);
   meta.textContent =
-    `${result.word_count} mots · profil ${result.profile} · ${result.audio_secs.toFixed(1)} s ` +
+    `${result.word_count} mots · profil ${profileName(result.profile)} · ${result.audio_secs.toFixed(1)} s ` +
     `enregistrées dont ${result.voiced_secs.toFixed(1)} s de parole`;
 }
 
@@ -158,9 +172,20 @@ const sameResult = (a: DictationResult, b: DictationResult) =>
   a.timings.total_ms === b.timings.total_ms;
 
 const clock = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+
+// L'historique traverse les jours : l'heure seule ne suffit plus.
+function when(at: Date): string {
+  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayStart(new Date()) - dayStart(at)) / 86_400_000);
+  if (days === 0) return clock.format(at);
+  if (days === 1) return `hier ${clock.format(at)}`;
+  return shortDate.format(at);
+}
 
 function renderHistory() {
   historyCount.textContent = String(history.length);
+  historyClear.disabled = history.length === 0;
   historyEmpty.hidden = history.length > 0;
   historyList.replaceChildren(
     ...history.map((entry) => {
@@ -174,9 +199,10 @@ function renderHistory() {
       meta.className = "history-meta";
       const time = document.createElement("time");
       time.dateTime = entry.at.toISOString();
-      time.textContent = clock.format(entry.at);
+      time.textContent = when(entry.at);
+      time.title = `${shortDate.format(entry.at)} ${entry.at.getFullYear()}, ${clock.format(entry.at)}`;
       const detail = document.createElement("span");
-      detail.textContent = `${entry.result.profile} · ${entry.result.word_count} mots`;
+      detail.textContent = `${profileName(entry.result.profile)} · ${entry.result.word_count} mots`;
       meta.append(time, detail);
 
       const preview = document.createElement("span");
@@ -198,9 +224,11 @@ function select(entry: Entry) {
 }
 
 // Ajoute une dictée en tête et l'affiche, sauf si c'est la même que la
-// précédente (instantané relu au retour de la fenêtre).
+// précédente (instantané relu au retour de la fenêtre) ou celle qu'on vient
+// d'effacer.
 function record(result: DictationResult) {
   if (history.length && sameResult(history[0].result, result)) return;
+  if (cleared && sameResult(cleared, result)) return;
   const entry = { id: nextId++, at: new Date(), result };
   history.unshift(entry);
   history.length = Math.min(history.length, HISTORY_MAX);
@@ -258,17 +286,185 @@ function prettyShortcut(accelerator: string): string {
   return mods + key;
 }
 
+// ── Statistiques ─────────────────────────────────────────────────────────
+
+const integer = new Intl.NumberFormat("fr-FR");
+const dayName = new Intl.DateTimeFormat("fr-FR", { weekday: "short" });
+const longDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+// « 2026-12-22 » lu comme une date locale, pas UTC : sinon le jour recule
+// d'une case à l'ouest de Greenwich.
+const parseDay = (key: string) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+function duration(secs: number): string {
+  const s = Math.round(secs);
+  if (s < 60) return `${s} s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+const plural = (n: number, one: string, many: string) => `${integer.format(n)} ${n > 1 ? many : one}`;
+
+// Part d'un total, ou un tiret s'il n'y a rien à rapporter : « 0 % » sur zéro
+// essai laisserait croire à un échec.
+const share = (part: number, total: number) =>
+  total > 0 ? `${Math.round((100 * part) / total)} % (${integer.format(part)}/${integer.format(total)})` : "–";
+
+const setText = (id: string, value: string) => ($(id).textContent = value);
+
+function renderBars(summary: StatsSummary) {
+  const max = Math.max(1, ...summary.recent.map((p) => p.words));
+  const today = summary.recent[summary.recent.length - 1]?.date;
+  $("stats-bars").replaceChildren(
+    ...summary.recent.map((p) => {
+      const col = document.createElement("div");
+      col.className = "bar-col";
+      col.setAttribute("role", "listitem");
+      const date = parseDay(p.date);
+      const label = `${longDate.format(date)} : ${plural(p.words, "mot", "mots")}, ${plural(p.dictations, "dictée", "dictées")}`;
+      col.setAttribute("aria-label", label);
+      col.title = label;
+      if (p.date === today) col.dataset.today = "true";
+
+      const value = document.createElement("span");
+      value.className = "bar-value";
+      value.textContent = p.words > 0 ? integer.format(p.words) : "";
+      const track = document.createElement("span");
+      track.className = "bar-track";
+      // Hauteur proportionnelle ; un jour sans dictée n'a pas de barre du tout.
+      // La valeur se pose juste au-dessus de la barre, via la même variable.
+      track.style.setProperty("--h", p.words > 0 ? `${Math.max(4, (100 * p.words) / max)}%` : "0%");
+      const bar = document.createElement("span");
+      bar.className = "bar";
+      track.append(bar, value);
+      const day = document.createElement("span");
+      day.className = "bar-day";
+      day.textContent = p.date === today ? "auj." : dayName.format(date).replace(".", "");
+      col.append(track, day);
+      return col;
+    }),
+  );
+}
+
+function renderStats(summary: StatsSummary) {
+  const t: StatsTotals = summary.today;
+  setText("stats-saved-today", duration(t.saved_secs));
+  setText(
+    "stats-saved-note",
+    t.words > 0
+      ? `${plural(t.words, "mot", "mots")} en ${duration(t.speech_secs)} de parole, contre ${duration((t.words / summary.typing_wpm) * 60)} au clavier (${summary.typing_wpm} mots/min).`
+      : `Comparé à une frappe au clavier de ${summary.typing_wpm} mots par minute.`,
+  );
+  setText("stats-today-words", integer.format(t.words));
+  setText("stats-today-dictations", integer.format(t.dictations));
+  setText("stats-today-latency", t.dictations > 0 ? `${integer.format(t.avg_latency_ms)} ms` : "–");
+
+  renderBars(summary);
+  setText("stats-week-words", integer.format(summary.week.words));
+  setText("stats-week-saved", duration(summary.week.saved_secs));
+  setText("stats-streak", plural(summary.streak_days, "jour", "jours"));
+
+  const all = summary.all_time;
+  setText("stats-all-words", integer.format(all.words));
+  setText("stats-all-saved", duration(all.saved_secs));
+  setText("stats-all-pasted", share(all.pasted, all.dictations));
+  setText("stats-all-rejected", share(all.fidelity_rejected, all.fidelity_checked));
+  setText(
+    "stats-since",
+    summary.since ? `Depuis le ${longDate.format(parseDay(summary.since))}.` : "Aucune dictée enregistrée pour l'instant.",
+  );
+  // L'infobulle de l'icône donne le chiffre clé sans rien ouvrir.
+  statsOpen.title = `Statistiques : ${duration(t.saved_secs)} gagnées aujourd'hui`;
+}
+
+async function refreshStats() {
+  renderStats(await invoke<StatsSummary>("get_stats"));
+}
+
+// Remise à zéro en deux temps : un premier clic arme, un second confirme.
+// Pas de boîte de dialogue système, qui volerait le focus de la fenêtre.
+let resetTimer: number | undefined;
+function disarmReset() {
+  window.clearTimeout(resetTimer);
+  delete statsReset.dataset.armed;
+  statsReset.textContent = "Remettre à zéro";
+}
+statsReset.addEventListener("click", async () => {
+  if (!statsReset.dataset.armed) {
+    statsReset.dataset.armed = "true";
+    statsReset.textContent = "Confirmer la remise à zéro";
+    resetTimer = window.setTimeout(disarmReset, 4000);
+    return;
+  }
+  disarmReset();
+  try {
+    renderStats(await invoke<StatsSummary>("reset_stats"));
+  } catch (e) {
+    renderError(String(e));
+  }
+});
+
 function renderShortcut() {
   shortcutBtn.textContent = prettyShortcut(shortcut);
 }
 
+// Historique conservé au démarrage : il remplit la liste avant le premier
+// instantané, qui reconnaîtra alors la dernière dictée comme déjà connue.
+async function loadHistory() {
+  const entries = await invoke<HistoryEntry[]>("get_history");
+  history.splice(0, history.length, ...entries.map((e) => ({ id: e.id, at: new Date(e.at_ms), result: e.result })));
+  nextId = Math.max(0, ...history.map((e) => e.id)) + 1;
+  if (history.length) select(history[0]);
+  else renderHistory();
+}
+
+// Effacement en deux temps, comme la remise à zéro des statistiques.
+let clearTimer: number | undefined;
+function disarmClear() {
+  window.clearTimeout(clearTimer);
+  delete historyClear.dataset.armed;
+  historyClear.textContent = "Effacer";
+}
+historyClear.addEventListener("click", async () => {
+  if (!historyClear.dataset.armed) {
+    historyClear.dataset.armed = "true";
+    historyClear.textContent = "Confirmer";
+    clearTimer = window.setTimeout(disarmClear, 4000);
+    return;
+  }
+  disarmClear();
+  try {
+    await invoke("clear_history");
+  } catch (e) {
+    renderError(String(e));
+    return;
+  }
+  cleared = history[0]?.result ?? last;
+  history.length = 0;
+  selectedId = null;
+  last = null;
+  text.value = "";
+  copy.disabled = true;
+  statusLine.textContent = "";
+  renderHistory();
+});
+
 function renderOptions(options: LiveOptions) {
   shortcut = options.shortcut;
+  historyFootText.textContent = options.keep_history
+    ? "Conservé sur ce Mac."
+    : "Effacé à la fermeture de Plume.";
   if (!capturing) renderShortcut();
   profileSelect.value = options.profile;
   const values: Record<string, boolean> = {
     injection_enabled: options.injection_enabled,
     use_llm: options.use_llm,
+    keep_history: options.keep_history,
     ...options.formatting,
   };
   for (const box of document.querySelectorAll<HTMLInputElement>("[data-opt]")) {
@@ -291,6 +487,10 @@ async function refresh() {
   renderModel(snap.model);
   if (snap.model.status !== "failed") renderError(snap.last_error);
 
+  profileLabels.clear();
+  for (const p of snap.profiles) profileLabels.set(p.id, p.label);
+  // L'historique a pu être dessiné avant de connaître les noms des profils.
+  renderHistory();
   if (profileSelect.options.length !== snap.profiles.length) {
     profileSelect.replaceChildren(
       ...snap.profiles.map((p) => new Option(p.label, p.id)),
@@ -332,10 +532,12 @@ type Panel = { el: HTMLElement; opener: HTMLButtonElement; close: HTMLButtonElem
 const panels: Panel[] = [
   { el: panel, opener: panelOpen, close: $<HTMLButtonElement>("settings-close") },
   { el: timingsPanel, opener: $<HTMLButtonElement>("timings-open"), close: $<HTMLButtonElement>("timings-close") },
+  { el: statsPanel, opener: statsOpen, close: $<HTMLButtonElement>("stats-close") },
 ];
 
 function openPanel(p: Panel) {
   for (const other of panels) if (other !== p && !other.el.hidden) closePanel(other, false);
+  if (p.el === statsPanel) void refreshStats();
   p.el.hidden = false;
   p.opener.setAttribute("aria-expanded", "true");
   p.close.focus();
@@ -344,6 +546,7 @@ function openPanel(p: Panel) {
 function closePanel(p: Panel, refocus = true) {
   // Quitter les réglages en pleine capture laisserait l'app sans raccourci.
   if (p.el === panel && capturing) void endCapture(null);
+  if (p.el === statsPanel) disarmReset();
   p.el.hidden = true;
   p.opener.setAttribute("aria-expanded", "false");
   if (refocus) p.opener.focus();
@@ -446,6 +649,8 @@ copy.addEventListener("click", async () => {
 await listen<DictationResult>(EVT_RESULT, (e) => {
   renderError(null);
   record(e.payload);
+  // Les compteurs viennent d'être écrits côté Rust.
+  void refreshStats();
 });
 await listen<StateEvent>(EVT_STATE, () => {
   // L'état du modèle, une option ou une erreur a pu changer : on relit
@@ -454,6 +659,11 @@ await listen<StateEvent>(EVT_STATE, () => {
 });
 // La fenêtre est cachée, pas détruite : on se resynchronise quand elle réapparaît.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) void refresh();
+  if (!document.hidden) {
+    void refresh();
+    void refreshStats();
+  }
 });
+await loadHistory();
 await refresh();
+await refreshStats();

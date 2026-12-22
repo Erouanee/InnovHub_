@@ -21,10 +21,12 @@ use crate::audio::dsp::{self, WHISPER_SAMPLE_RATE};
 use crate::audio::{self, ActiveRecording, CapturedAudio};
 use crate::dictation::{self, Action, KeyEvent, Phase};
 use crate::fidelity;
+use crate::history::{self, HistoryBook};
 use crate::inject;
 use crate::postprocess::{self, Postprocessor};
 use crate::profiles::ProfileSet;
 use crate::settings::{Formatting, Settings};
+use crate::stats::{self, Day, StatsBook, Summary};
 use crate::stt::{self, Transcriber};
 use crate::ui;
 
@@ -100,6 +102,7 @@ pub struct LiveOptions {
     pub profile: String,
     pub injection_enabled: bool,
     pub use_llm: bool,
+    pub keep_history: bool,
     pub formatting: Formatting,
 }
 
@@ -110,6 +113,7 @@ impl LiveOptions {
             profile: settings.profile.clone(),
             injection_enabled: settings.injection.enabled,
             use_llm: settings.llm.enabled,
+            keep_history: settings.keep_history,
             formatting: settings.formatting.clone(),
         }
     }
@@ -123,6 +127,7 @@ pub struct OptionsPatch {
     pub profile: Option<String>,
     pub injection_enabled: Option<bool>,
     pub use_llm: Option<bool>,
+    pub keep_history: Option<bool>,
     pub spoken_punctuation: Option<bool>,
     pub fillers: Option<bool>,
     pub auto_format: Option<bool>,
@@ -149,6 +154,13 @@ pub struct StatusSnapshot {
     pub accessibility: bool,
     pub last_result: Option<DictationResult>,
     pub last_error: Option<String>,
+}
+
+/// Ce que l'app retrouve sur disque au démarrage, à côté des modèles.
+pub struct Stored {
+    pub data_dir: PathBuf,
+    pub stats: StatsBook,
+    pub history: HistoryBook,
 }
 
 struct Job {
@@ -190,6 +202,12 @@ pub struct Controller {
     profiles: ProfileSet,
     inner: Mutex<Inner>,
     jobs: mpsc::Sender<Job>,
+    /// Dossier de `stats.json`, à côté des modèles.
+    data_dir: PathBuf,
+    /// Verrou à part : écrire les statistiques ne doit pas bloquer le raccourci.
+    stats: Mutex<StatsBook>,
+    /// Même raison, même dossier que les statistiques.
+    history: Mutex<HistoryBook>,
 }
 
 impl Controller {
@@ -200,7 +218,9 @@ impl Controller {
         config_dir: PathBuf,
         profiles: ProfileSet,
         model_path: PathBuf,
+        stored: Stored,
     ) -> Arc<Self> {
+        let Stored { data_dir, stats, history } = stored;
         let (jobs, rx) = mpsc::channel();
         let controller = Arc::new(Self {
             app,
@@ -218,6 +238,9 @@ impl Controller {
             config_dir,
             profiles,
             jobs,
+            data_dir,
+            stats: Mutex::new(stats),
+            history: Mutex::new(history),
         });
         let worker = Arc::clone(&controller);
         let spawned = std::thread::Builder::new()
@@ -254,6 +277,61 @@ impl Controller {
         }
     }
 
+    fn stats_book(&self) -> MutexGuard<'_, StatsBook> {
+        self.stats.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn stats_summary(&self) -> Summary {
+        self.stats_book().summary(Day::today())
+    }
+
+    pub fn reset_stats(&self) -> Result<Summary, String> {
+        let mut book = self.stats_book();
+        *book = StatsBook::default();
+        book.save(&self.data_dir).map_err(|e| format!("statistiques non effacées : {e}"))?;
+        Ok(book.summary(Day::today()))
+    }
+
+    /// Ajoute une dictée aux compteurs du jour et réécrit `stats.json`. Un
+    /// échec d'écriture est noté, jamais remonté : la dictée a réussi.
+    fn record_stats(&self, result: &DictationResult) {
+        let mut book = self.stats_book();
+        book.record(Day::today(), &stats_sample(result));
+        if let Err(e) = book.save(&self.data_dir) {
+            tracing::warn!("statistiques non enregistrées : {e}");
+        }
+    }
+
+    fn history_book(&self) -> MutexGuard<'_, HistoryBook> {
+        self.history.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Dictées conservées, de la plus récente à la plus ancienne.
+    pub fn history(&self) -> Vec<history::Entry> {
+        self.history_book().entries.clone()
+    }
+
+    /// Vide l'historique en mémoire et supprime le fichier.
+    pub fn clear_history(&self) -> Result<(), String> {
+        let mut book = self.history_book();
+        book.clear();
+        HistoryBook::delete_file(&self.data_dir).map_err(|e| format!("historique non effacé : {e}"))
+    }
+
+    /// Ajoute la dictée à l'historique conservé, si l'utilisateur le veut.
+    /// Comme pour les statistiques, un échec d'écriture est noté, pas remonté.
+    fn record_history(&self, result: &DictationResult, keep: bool) {
+        if !keep {
+            return;
+        }
+        let Ok(value) = serde_json::to_value(result) else { return };
+        let mut book = self.history_book();
+        book.push(value, history::now_ms());
+        if let Err(e) = book.save(&self.data_dir) {
+            tracing::warn!("historique non enregistré : {e}");
+        }
+    }
+
     pub fn options(&self) -> LiveOptions {
         self.lock().options.clone()
     }
@@ -279,6 +357,9 @@ impl Controller {
             if let Some(v) = patch.use_llm {
                 o.use_llm = v;
             }
+            if let Some(v) = patch.keep_history {
+                o.keep_history = v;
+            }
             if let Some(v) = patch.spoken_punctuation {
                 o.formatting.spoken_punctuation = v;
             }
@@ -299,6 +380,12 @@ impl Controller {
             }
             o.clone()
         };
+        // Ne plus conserver, c'est aussi effacer ce qui l'a été.
+        if patch.keep_history == Some(false) {
+            if let Err(e) = self.clear_history() {
+                tracing::warn!("{e}");
+            }
+        }
         self.persist(&options);
         self.emit_state(self.lock().phase, None);
         options
@@ -310,6 +397,7 @@ impl Controller {
         settings.profile = options.profile.clone();
         settings.injection.enabled = options.injection_enabled;
         settings.llm.enabled = options.use_llm;
+        settings.keep_history = options.keep_history;
         settings.formatting = options.formatting.clone();
         if let Err(e) = settings.save(&self.config_dir) {
             tracing::warn!("réglages non enregistrés : {e}");
@@ -454,6 +542,8 @@ impl Controller {
             match outcome {
                 Ok(Some(result)) => {
                     log_result(&result);
+                    self.record_stats(&result);
+                    self.record_history(&result, options.keep_history);
                     // La fenêtre vole le focus : elle ne s'ouvre que si
                     // l'utilisateur l'a demandée, ou la première fois qu'un
                     // collage échoue — ça, il doit l'apprendre. Le presse-papiers
@@ -577,6 +667,19 @@ impl Controller {
 
     fn emit_state(&self, phase: Phase, message: Option<String>) {
         let _ = self.app.emit(EVT_STATE, StateEvent { phase, message });
+    }
+}
+
+/// Réduit une dictée à ses compteurs : rien du texte ne passe.
+fn stats_sample(result: &DictationResult) -> stats::Sample {
+    stats::Sample {
+        words: result.word_count as u64,
+        speech_secs: f64::from(result.audio_secs),
+        latency_ms: result.timings.total_ms,
+        pasted: matches!(result.injection, inject::Outcome::Pasted),
+        // Même lecture que l'interface : un rapport présent sans reformulation
+        // retenue, c'est une reformulation écartée.
+        reformulation_kept: result.fidelity.as_ref().map(|_| result.reformatted),
     }
 }
 

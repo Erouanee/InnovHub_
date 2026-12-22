@@ -200,6 +200,26 @@ liste les SDK présents. Écrire le **chemin complet** : un `export SDKROOT=…`
 copié depuis de la prose donne la chaîne littérale `…`, invalide, et le linker
 retombe silencieusement sur le SDK cassé. Correctif durable : réinstaller les CLT.
 
+### 5. Release : `___isPlatformVersionAtLeast` introuvable à l'édition de liens
+
+`tauri build` (donc `scripts/build-app.sh --release`) échouait au lien :
+
+```
+Undefined symbols for architecture arm64: "___isPlatformVersionAtLeast",
+  referenced from: ... ggml-metal-device.m.o
+```
+
+Le backend Metal de whisper.cpp teste la version de macOS avec `@available`.
+Avec une cible minimale de 13.0 (`minimumSystemVersion`), clang en fait des
+appels à `__isPlatformVersionAtLeast`, normalement fourni par
+`libclang_rt.osx.a` — que rustc ne lie pas (`-nodefaultlibs`). La copie de la
+bibliothèque standard Rust est éliminée par le LTO du profil release : aucun
+code Rust ne l'appelle. Debug et tests (sans LTO) ne voient rien.
+
+Correctif : `build.rs` lie explicitement `libclang_rt.osx.a`. Ne pas retirer
+cette fonction en croyant le LTO en cause : couper le LTO marche aussi, mais
+masque le problème au lieu de le régler.
+
 ## Lire les journaux d'une dictée
 
 Trois lignes `info` jalonnent le parcours ; elles ne portent que des durées et des

@@ -153,6 +153,10 @@ pub struct Settings {
     pub show_result_window: bool,
     /// Profil de mise en forme actif, voir `profiles.json`.
     pub profile: String,
+    /// Conserve l'historique des dictées d'une session à l'autre
+    /// (`history.json`, lisible par le seul compte de l'utilisateur).
+    /// Le désactiver efface le fichier.
+    pub keep_history: bool,
     pub injection: Injection,
     pub formatting: Formatting,
     pub llm: LlmConfig,
@@ -169,6 +173,7 @@ impl Default for Settings {
             max_recording_secs: 120,
             show_result_window: false,
             profile: crate::profiles::DEFAULT_PROFILE.into(),
+            keep_history: true,
             injection: Injection::default(),
             formatting: Formatting::default(),
             llm: LlmConfig::default(),

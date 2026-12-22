@@ -401,7 +401,7 @@ modèle. C'est là que vit presque toute la logique métier.
 | Collage bloqué (champs sécurisés, applis qui interceptent Cmd+V) | Repli explicite sur le presse-papiers, message à l'utilisateur, fenêtre de résultat ouverte (fait). Saisie clavier caractère par caractère encore à faire |
 | Modificateur encore enfoncé au moment du collage (le raccourci contient Alt) | Attente du relâchement des modificateurs, 400 ms maximum, avant d'envoyer Cmd+V (fait) |
 | Restauration du presse-papiers plus rapide que le collage de l'application cible | Délai réglable `paste_settle_ms`, 250 ms par défaut (fait) |
-| Gestionnaires d'historique du presse-papiers qui conservent le texte dicté | Restauration immédiate (fait). Marqueurs `org.nspasteboard.ConcealedType` / `TransientType` encore à faire |
+| Gestionnaires d'historique du presse-papiers qui conservent le texte dicté | Restauration immédiate, et marqueurs `org.nspasteboard.ConcealedType` / `TransientType` / `RestoredType` posés avec le texte (fait) |
 | Hallucinations Whisper sur silence (« Sous-titres réalisés par… ») | VAD + filtre de phrases connues (fait) |
 | Ajouts ou omissions du LLM | Comparaison des entités critiques, repli sur le texte nettoyé (fait) |
 | Faux positifs de la ponctuation dictée (« sur ce point ») | Gardes par déterminant et complément, cas décimal traité à part (fait) |
@@ -412,8 +412,20 @@ modèle. C'est là que vit presque toute la logique métier.
 Garanties **par conception**, vérifiables dans le code :
 
 - **Aucun code réseau** dans l'application. Seul le script `download-model.sh`,
-  lancé à la main, télécharge un modèle et vérifie son SHA-256. Au lancement, `lsof`
-  ne montre aucune socket ouverte.
+  lancé à la main, télécharge un modèle et vérifie son SHA-256. C'est **vérifié
+  automatiquement** de deux façons :
+  - `cargo test` (donc la CI) échoue si une source utilise une API réseau, si une
+    crate réseau est compilée, si la CSP ou les permissions Tauri s'ouvrent à
+    l'extérieur (`src-tauri/tests/zero_network.rs`) ;
+  - `npm run check:offline` vérifie que le binaire n'importe aucune fonction
+    réseau, transcrit une phrase avec le réseau **coupé par le noyau**
+    (`sandbox-exec`), et surveille l'app lancée avec `lsof`.
+- **Dictées hors des historiques du presse-papiers** : chaque écriture porte les
+  marqueurs nspasteboard.org que respectent Maccy, Raycast, Alfred ou Paste.
+- **Historique local, sous contrôle** : les 200 dernières dictées dans
+  `history.json`, lisible par votre seul compte (`600`), désactivable (ce qui
+  l'efface) et effaçable d'un clic. Les statistiques (`stats.json`) ne sont que
+  des compteurs.
 - **L'audio n'est jamais écrit sur disque** : buffers en mémoire, effacés
   (`zeroize`) à leur libération.
 - **Aucun texte dicté dans les journaux** : les logs (stderr uniquement, aucun
@@ -435,8 +447,12 @@ Limites connues, en toute transparence :
   `127.0.0.1:1420`. Ce serveur est local, mais c'est bien une socket. Le `.app` de
   production n'en ouvre aucune.
 - **Le texte passe par le presse-papiers système** le temps du collage, puis le
-  contenu précédent est restauré. Pendant cet intervalle, un gestionnaire
-  d'historique du presse-papiers peut le capter. Si le presse-papiers contenait
+  contenu précédent est restauré. Les gestionnaires d'historique qui respectent
+  le standard nspasteboard.org l'ignorent ; un outil qui ne le respecte pas peut
+  encore le capter.
+- **L'historique conservé est du texte en clair** sur le disque, protégé par
+  les permissions du fichier et par FileVault s'il est activé. Désactivez
+  « Conserver l'historique » pour un usage où rien ne doit rester. Si le presse-papiers contenait
   autre chose que du texte (image, fichier), il ne peut pas être reconstitué :
   le texte dicté y reste plutôt que de le vider.
 - **Le texte dicté est envoyé au sidecar de reformulation** quand celui-ci est

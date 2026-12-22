@@ -142,6 +142,7 @@
     <div class="flex items-center gap-1">
       <a href="#fonctionnement" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Fonctionnement</a>
       <a href="#lexique" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Lexique</a>
+      <a href="#quotidien" class="hidden lg:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">Au quotidien</a>
       <a href="#faq" class="hidden md:inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-zinc-100">FAQ</a>
       <!-- Langue du site : seul le français existe. L'anglais et l'espagnol
            sont annoncés mais désactivés, en attendant les traductions. -->
@@ -198,7 +199,7 @@
 
     <div class="pointer-events-none absolute right-[4%] top-40 hidden lg:block" aria-hidden="true">
       <div class="float rounded-xl border border-[#27272a] bg-[#18181b]/70 px-4 py-3 shadow-2xl backdrop-blur">
-        <div class="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-zinc-600">Lexique · medical</div>
+        <div class="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-zinc-600">Lexique · Santé</div>
         <div class="font-mono text-[13px] text-zinc-600 line-through decoration-zinc-600">doliprane</div>
         <div class="font-serif text-[19px] text-zinc-400">Doliprane<span class="text-zinc-600">,</span></div>
       </div>
@@ -242,14 +243,18 @@
             <span class="h-3 w-3 rounded-full bg-[#3f3f46]"></span>
             <span class="h-3 w-3 rounded-full bg-[#3f3f46]"></span>
           </div>
-          <div class="flex flex-1 justify-center">
-            <div class="flex rounded-lg border border-[#27272a] bg-[#0a0a0b] p-0.5 text-[12.5px]" role="tablist" aria-label="Cas d'usage">
-              <button type="button" role="tab" data-case="medical" class="tab rounded-md px-3 py-1 transition-colors">Médical</button>
-              <button type="button" role="tab" data-case="email" class="tab rounded-md px-3 py-1 transition-colors">Email pro</button>
-              <button type="button" role="tab" data-case="notes" class="tab rounded-md px-3 py-1 transition-colors">Prise de notes</button>
+          <!-- Les six profils de l'app, dans le même ordre. Défile sur petit écran. -->
+          <div class="flex min-w-0 flex-1 overflow-x-auto">
+            <div class="mx-auto flex shrink-0 rounded-lg border border-[#27272a] bg-[#0a0a0b] p-0.5 text-[12.5px]" role="tablist" aria-label="Profils">
+              <button type="button" role="tab" data-case="standard" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Standard</button>
+              <button type="button" role="tab" data-case="business" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Business</button>
+              <button type="button" role="tab" data-case="sante" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Santé</button>
+              <button type="button" role="tab" data-case="juridique" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Juridique</button>
+              <button type="button" role="tab" data-case="management" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Management</button>
+              <button type="button" role="tab" data-case="tech" class="tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors">Tech</button>
             </div>
           </div>
-          <div class="w-[42px]" aria-hidden="true"></div>
+          <div class="hidden w-[42px] sm:block" aria-hidden="true"></div>
         </div>
 
         <div class="space-y-5 p-5 sm:p-7">
@@ -309,8 +314,8 @@
       </article>
       <article class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors hover:border-zinc-700">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="mb-5 text-zinc-300" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 21h13"/><path d="M9 8h6M9 12h4"/></svg>
-        <h2 class="font-serif text-[26px] font-normal leading-tight">Vocabulaire <em>sur-mesure</em></h2>
-        <p class="mt-2 text-[15px] leading-relaxed text-zinc-400">Ajoutez vos termes métier — médical, juridique, code — pour une orthographe exacte dès la première dictée.</p>
+        <h2 class="font-serif text-[26px] font-normal leading-tight">Six profils <em>métier</em></h2>
+        <p class="mt-2 text-[15px] leading-relaxed text-zinc-400">Standard, Business, Santé, Juridique, Management, Tech : chacun son vocabulaire, pour une orthographe exacte dès la première dictée. Et vous pouvez l'étendre.</p>
       </article>
     </div>
   </section>
@@ -339,7 +344,7 @@
         <li class="bg-[#0f0f11] p-6">
           <div class="flex items-baseline justify-between"><span class="font-mono text-[12px] text-zinc-600">4</span><span class="font-mono text-[12px] text-zinc-300">~250 ms</span></div>
           <h3 class="mt-6 text-[15px] font-semibold">Insertion</h3>
-          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Le texte s'écrit au curseur, et votre presse-papiers est restauré.</p>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Le texte s'écrit au curseur ; votre presse-papiers est restauré, sans laisser de trace dans les gestionnaires d'historique.</p>
         </li>
       </ol>
       <p class="mt-4 text-[12.5px] text-zinc-600">Durées mesurées sur un Mac M5, pour 3,5 s de parole.</p>
@@ -358,8 +363,10 @@
           vue » reste une phrase.
         </p>
         <p class="mt-4 max-w-md text-[15px] leading-relaxed text-zinc-400">
-          Chaque profil ajoute son vocabulaire — RDV, PJ, CV pour l'email ; Doliprane,
-          ECG, IRM, CRP pour le médical — et vous pouvez l'étendre.
+          Chaque profil ajoute son vocabulaire&nbsp;: RDV, PJ, CV en Business&nbsp;; Doliprane,
+          ECG, IRM en Santé&nbsp;; Code civil, Conseil d'État, RGPD en Juridique&nbsp;; KPI, OKR,
+          Q3 en Management&nbsp;; API, JSON, TypeScript en Tech. Il reconnaît les mots même
+          après une élision (« l'irm » devient « l'IRM »), et vous pouvez l'étendre.
         </p>
       </div>
       <div class="overflow-x-auto rounded-2xl border border-[#27272a] bg-[#18181b]/60">
@@ -383,15 +390,66 @@
     </div>
   </section>
 
+  <!-- Au quotidien : historique conservé et statistiques locales. -->
+  <section id="quotidien" class="gx border-t border-[#27272a] py-24">
+    <div class="mx-auto grid max-w-5xl items-start gap-12 lg:grid-cols-[1fr_1.05fr]">
+      <div>
+        <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">Au quotidien</p>
+        <h2 class="font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">Plume se souvient, <em>et compte pour vous.</em></h2>
+        <div class="mt-10 space-y-4">
+          <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+            <h3 class="text-[15px] font-semibold">Un historique qui reste</h3>
+            <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Vos 200 dernières dictées, d'une session à l'autre, avec le texte final, nettoyé et brut. Stockées sur votre Mac, lisibles par votre seul compte. Désactivable, effaçable d'un clic.</p>
+          </div>
+          <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+            <h3 class="text-[15px] font-semibold">Le temps gagné, mesuré</h3>
+            <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Mots dictés, latence moyenne, jours consécutifs, et surtout le temps que la frappe vous aurait pris (40 mots par minute), moins celui passé à parler. Des compteurs seulement, jamais vos mots.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aperçu du panneau Statistiques de l'app, même mise en page. -->
+      <figure class="overflow-hidden rounded-2xl border border-[#27272a] bg-[#0a0a0b] shadow-[0_30px_80px_-20px_rgba(0,0,0,.7)]">
+        <div class="border-b border-[#27272a] px-6 pb-4 pt-6">
+          <p class="font-serif text-[28px] leading-none">Statistiques</p>
+        </div>
+        <div class="p-6">
+          <p class="text-[11px] uppercase tracking-wider text-zinc-500">Temps gagné aujourd'hui</p>
+          <p class="mt-1 font-serif text-[56px] leading-none tracking-[-0.02em]">6 min</p>
+          <p class="mt-2 text-[13px] text-zinc-400">340 mots en 3 min de parole, contre 9 min au clavier (40 mots/min).</p>
+          <p class="mt-6 text-[11px] uppercase tracking-wider text-zinc-500">7 derniers jours</p>
+          <div class="mt-3 rounded-xl border border-[#27272a] bg-[#0f0f11] px-3 pb-2.5 pt-4" role="img" aria-label="Mots dictés par jour sur sept jours, exemple">
+            <div class="grid grid-cols-7 gap-1">
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-zinc-500" style="height:31%"></span></div><span class="text-[11px] text-zinc-500">mer</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"></div><span class="text-[11px] text-zinc-500">jeu</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-zinc-500" style="height:69%"></span></div><span class="text-[11px] text-zinc-500">ven</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-zinc-500" style="height:43%"></span></div><span class="text-[11px] text-zinc-500">sam</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-zinc-500" style="height:100%"></span></div><span class="text-[11px] text-zinc-500">dim</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-zinc-500" style="height:16%"></span></div><span class="text-[11px] text-zinc-500">lun</span></div>
+                <div class="flex flex-col items-center gap-1.5"><div class="flex h-24 w-full items-end justify-center border-b border-[#3f3f46]"><span class="w-[60%] max-w-[22px] rounded-t bg-white" style="height:56%"></span></div><span class="text-[11px] text-zinc-100">auj.</span></div>
+            </div>
+          </div>
+          <dl class="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[#27272a] bg-[#27272a] text-[12px]">
+            <div class="bg-[#0f0f11] px-3 py-2.5"><dt class="text-zinc-400">Mots</dt><dd class="mt-1 font-mono text-zinc-200">1 905</dd></div>
+            <div class="bg-[#0f0f11] px-3 py-2.5"><dt class="text-zinc-400">Temps gagné</dt><dd class="mt-1 font-mono text-zinc-200">33 min</dd></div>
+            <div class="bg-[#0f0f11] px-3 py-2.5"><dt class="text-zinc-400">Série</dt><dd class="mt-1 font-mono text-zinc-200">5 jours</dd></div>
+          </dl>
+        </div>
+        <figcaption class="border-t border-[#27272a] px-6 py-3 text-[12px] text-zinc-600">Aperçu du panneau de l'app, avec des données d'exemple.</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <!-- Confidentialité -->
   <section id="confidentialite" class="gx border-t border-[#27272a] py-24">
     <div class="mx-auto max-w-5xl">
       <p class="mb-4 text-xs font-medium uppercase tracking-widest text-zinc-500">Confidentialité</p>
       <h2 class="max-w-2xl font-serif text-[clamp(2rem,5vw,3.2rem)] font-normal leading-[1.08]">Votre voix <em>ne quitte pas votre Mac.</em></h2>
-      <div class="mt-12 grid gap-4 sm:grid-cols-2">
+      <p class="mt-5 max-w-xl text-[15px] leading-relaxed text-zinc-400">Six garanties, et la première n'est pas une promesse : elle est vérifiée automatiquement à chaque modification du code.</p>
+      <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
-          <h3 class="text-[15px] font-semibold">Aucun code réseau</h3>
-          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">L'application n'ouvre aucune connexion. Vérifiable : <code class="font-mono text-[12.5px] text-zinc-300">lsof</code> ne montre aucune socket.</p>
+          <h3 class="text-[15px] font-semibold">Aucun code réseau, vérifié</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Des tests bloquent toute bibliothèque ou permission réseau, et Plume transcrit même avec le réseau coupé par le système.</p>
         </div>
         <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
           <h3 class="text-[15px] font-semibold">L'audio n'est jamais enregistré</h3>
@@ -405,6 +463,32 @@
           <h3 class="text-[15px] font-semibold">Aucune télémétrie, aucun compte</h3>
           <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Pas d'inscription, pas de clé d'API, pas de statistiques envoyées.</p>
         </div>
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">Hors des historiques du presse-papiers</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Vos dictées sont marquées pour que Maccy, Raycast, Alfred ou Paste ne les gardent pas.</p>
+        </div>
+        <div class="rounded-2xl border border-zinc-800 p-6 transition-colors hover:border-zinc-700">
+          <h3 class="text-[15px] font-semibold">Un historique sous votre contrôle</h3>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-zinc-400">Sur votre Mac seulement, lisible par votre seul compte, désactivable et effaçable d'un clic.</p>
+        </div>
+      </div>
+
+      <!-- Sortie réelle de `npm run check:offline` sur un Mac M5. -->
+      <div class="mt-10 overflow-hidden rounded-2xl border border-[#27272a] bg-[#0a0a0b]">
+        <div class="flex items-center justify-between border-b border-[#27272a] px-4 py-2.5">
+          <span class="font-mono text-[12px] text-zinc-400">Vérifiez vous-même</span>
+          <span class="font-mono text-[11px] text-zinc-600">Terminal</span>
+        </div>
+        <pre class="overflow-x-auto px-5 py-4 font-mono text-[12.5px] leading-[1.75] text-zinc-400"><span class="text-zinc-100">$ npm run check:offline</span>
+1. Binaire : aucune fonction réseau importée
+  <span class="text-green-400">OK</span>  529 fonctions importées, aucune réseau
+2. Transcription Whisper, réseau coupé par le noyau
+  <span class="text-green-400">OK</span>  témoin : curl échoue, le réseau est bien coupé
+  <span class="text-green-400">OK</span>  transcrit sans réseau : « Bonjour, ceci est une dictée faite sans aucun accès au réseau. »
+3. App lancée : aucune socket réseau
+  <span class="text-green-400">OK</span>  aucune socket réseau sur 10 échantillons
+
+<span class="text-zinc-100">Zéro réseau : vérifié.</span></pre>
       </div>
     </div>
   </section>
@@ -442,6 +526,20 @@
             <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
           </summary>
           <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Pas par défaut. La mise en forme est faite par des règles qui ne peuvent rien inventer. Une reformulation par modèle de langue est disponible en option ; si elle modifie un chiffre, une dose, une négation ou un nom propre, elle est rejetée.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Comment savoir que rien ne part sur internet ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">C'est vérifié, pas seulement promis. À chaque modification du code, des tests automatiques échouent si une bibliothèque, une permission ou une ligne de code réseau apparaît. Un script vérifie aussi l'application elle-même : aucune fonction réseau dans le programme, une transcription réussie avec le réseau coupé par le système, aucune connexion ouverte pendant l'utilisation.</p>
+        </details>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
+            Mes dictées sont-elles conservées ?
+            <span class="chev shrink-0 text-zinc-500 transition-transform" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-[15px] leading-relaxed text-zinc-400">Les 200 dernières, sur votre Mac uniquement, pour les retrouver d'une session à l'autre. Le fichier n'est lisible que par votre compte. Vous pouvez désactiver l'historique, ce qui efface ce qui avait été conservé, ou l'effacer d'un clic. L'audio, lui, n'est jamais enregistré.</p>
         </details>
         <details class="group py-5">
           <summary class="flex cursor-pointer items-center justify-between gap-6 text-[16px] font-medium">
@@ -496,24 +594,43 @@
 <script>
   // Cas de la démo : sorties réelles de `cargo run --example clean_text`.
   // Les segments entre ** sont les substitutions du lexique du profil.
+  // Un cas par profil de l'app, dans le même ordre.
   const CASES = {
-    medical: {
-      said: "« le patient prend 500 milligrammes de doliprane virgule 3 fois par jour point à la ligne surveiller la tension »",
-      written: "Le patient prend 500 milligrammes de **Doliprane**, 3 fois par jour.\nSurveiller la tension",
-      where: "Dossier patient",
-      profile: "profil medical",
-    },
-    email: {
-      said: "« bonjour virgule je vous confirme notre rdv de jeudi à 14 heures point à la ligne vous trouverez mon cv en pj point à la ligne cordialement »",
-      written: "Bonjour, je vous confirme notre **RDV** de jeudi à 14 heures.\nVous trouverez mon **CV** en **PJ**.\nCordialement",
-      where: "Mail",
-      profile: "profil email_pro",
-    },
-    notes: {
+    standard: {
       said: "« euh réunion produit point à la ligne trois points à retenir deux points à la ligne la bêta sort le 12 mars point à la ligne on ne touche pas au tarif point »",
       written: "Réunion produit.\nTrois points à retenir :\nLa bêta sort le 12 mars.\nOn ne touche pas au tarif.",
       where: "Notes",
-      profile: "profil general",
+      profile: "profil Standard",
+    },
+    business: {
+      said: "« bonjour virgule je vous confirme notre rdv de jeudi à 14 heures point à la ligne vous trouverez mon cv en pj point à la ligne cordialement »",
+      written: "Bonjour, je vous confirme notre **RDV** de jeudi à 14 heures.\nVous trouverez mon **CV** en **PJ**.\nCordialement",
+      where: "Mail",
+      profile: "profil Business",
+    },
+    sante: {
+      said: "« le patient prend 500 milligrammes de doliprane virgule 3 fois par jour point à la ligne surveiller la tension »",
+      written: "Le patient prend 500 milligrammes de **Doliprane**, 3 fois par jour.\nSurveiller la tension",
+      where: "Dossier patient",
+      profile: "profil Santé",
+    },
+    juridique: {
+      said: "« selon l'article 1240 du code civil virgule tout fait qui cause un dommage oblige à le réparer point à la ligne le conseil d'état rappelle que le rgpd s'applique point »",
+      written: "Selon l'article 1240 du **Code civil**, tout fait qui cause un dommage oblige à le réparer.\nLe **Conseil d'État** rappelle que le **RGPD** s'applique.",
+      where: "Note juridique",
+      profile: "profil Juridique",
+    },
+    management: {
+      said: "« réunion d'équipe deux points à la ligne ok pour les kpi du q3 point à la ligne les rh recrutent deux personnes asap point »",
+      written: "Réunion d'équipe :\n**OK** pour les **KPI** du **Q3**.\nLes **RH** recrutent deux personnes **ASAP**.",
+      where: "Compte rendu",
+      profile: "profil Management",
+    },
+    tech: {
+      said: "« euh l'api renvoie du json invalide point à la ligne il faut corriger le client typescript avant de pousser sur github point »",
+      written: "L'**API** renvoie du **JSON** invalide.\nIl faut corriger le client **TypeScript** avant de pousser sur **GitHub**.",
+      where: "Ticket",
+      profile: "profil Tech",
     },
   };
 
@@ -558,7 +675,7 @@
     for (const t of tabs) {
       const on = t.dataset.case === key;
       t.setAttribute("aria-selected", String(on));
-      t.className = "tab rounded-md px-3 py-1 transition-colors " +
+      t.className = "tab whitespace-nowrap rounded-md px-2.5 py-1 transition-colors " +
         (on ? "bg-[#27272a] text-zinc-100" : "text-zinc-500 hover:text-zinc-200");
     }
     said.textContent = c.said;
@@ -580,7 +697,7 @@
 
   for (const t of tabs) t.addEventListener("click", () => show(t.dataset.case, true));
   // Le premier cas est affiché en entier dès le chargement.
-  show("medical", false);
+  show("sante", false);
 
   // Boutons de téléchargement : pas encore d'installeur.
   for (const btn of document.querySelectorAll("[data-soon]")) {

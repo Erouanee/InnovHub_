@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod dictation;
 pub mod fidelity;
+pub mod history;
 pub mod format;
 pub mod inject;
 pub mod llm;
@@ -9,6 +10,7 @@ pub mod postprocess;
 pub mod profiles;
 pub mod punctuation;
 pub mod settings;
+pub mod stats;
 pub mod stt;
 pub mod text;
 mod tray;
@@ -21,9 +23,11 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tracing_subscriber::EnvFilter;
 
 use crate::dictation::KeyEvent;
-use crate::pipeline::{Controller, LiveOptions, OptionsPatch, StatusSnapshot};
+use crate::pipeline::{Controller, LiveOptions, OptionsPatch, StatusSnapshot, Stored};
+use crate::history::{Entry, HistoryBook};
 use crate::profiles::ProfileSet;
 use crate::settings::Settings;
+use crate::stats::{StatsBook, Summary};
 use crate::tray::TrayItems;
 
 #[tauri::command]
@@ -107,6 +111,30 @@ async fn capture_shortcut(app: tauri::AppHandle, active: bool) -> Result<(), Str
     shortcuts.register(shortcut).map_err(|e| e.to_string())
 }
 
+/// Statistiques locales : compteurs seulement, jamais de texte.
+#[tauri::command]
+fn get_stats(controller: State<'_, Arc<Controller>>) -> Summary {
+    controller.stats_summary()
+}
+
+/// Remet les statistiques à zéro, sur disque compris.
+#[tauri::command]
+fn reset_stats(controller: State<'_, Arc<Controller>>) -> Result<Summary, String> {
+    controller.reset_stats()
+}
+
+/// Historique conservé, de la dictée la plus récente à la plus ancienne.
+#[tauri::command]
+fn get_history(controller: State<'_, Arc<Controller>>) -> Vec<Entry> {
+    controller.history()
+}
+
+/// Efface l'historique, fichier compris.
+#[tauri::command]
+fn clear_history(controller: State<'_, Arc<Controller>>) -> Result<(), String> {
+    controller.clear_history()
+}
+
 /// Ouvre le panneau Accessibilité des Réglages Système, requis pour le collage.
 #[tauri::command]
 fn open_accessibility_settings() -> Result<(), String> {
@@ -145,7 +173,11 @@ pub fn run() {
             set_options,
             set_shortcut,
             capture_shortcut,
-            open_accessibility_settings
+            open_accessibility_settings,
+            get_stats,
+            reset_stats,
+            get_history,
+            clear_history
         ])
         .setup(|app| {
             // Pas d'icône dans le Dock : l'app vit dans la barre des menus.
@@ -165,6 +197,24 @@ pub fn run() {
                 Err(e) => (ProfileSet::default(), Some(format!("Profils ignorés : {e}"))),
             };
             let model_path = data_dir.join("models").join(&settings.whisper_model);
+            // Des statistiques perdues ne valent pas une fenêtre d'erreur : on
+            // repart de zéro et on le note dans le journal.
+            let (stats, stats_warning) = StatsBook::load(&data_dir);
+            if let Some(w) = stats_warning {
+                tracing::warn!("{w}");
+            }
+            // Historique désactivé : on ne le charge pas, et un fichier resté
+            // d'avant (désactivation app fermée, à la main) est effacé.
+            let history = if settings.keep_history {
+                let (book, warning) = HistoryBook::load(&data_dir);
+                if let Some(w) = warning {
+                    tracing::warn!("{w}");
+                }
+                book
+            } else {
+                let _ = HistoryBook::delete_file(&data_dir);
+                HistoryBook::default()
+            };
 
             let controller = Controller::start(
                 app.handle().clone(),
@@ -172,6 +222,7 @@ pub fn run() {
                 config_dir.clone(),
                 profiles.clone(),
                 model_path,
+                Stored { data_dir: data_dir.clone(), stats, history },
             );
             app.manage(Arc::clone(&controller));
 

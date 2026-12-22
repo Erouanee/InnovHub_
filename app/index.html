@@ -27,6 +27,14 @@
           <span class="brand-tag">Dictée locale</span>
         </span>
         <span id="model-badge" class="badge">…</span>
+        <button id="stats-open" class="icon-btn" type="button"
+                aria-label="Statistiques" title="Statistiques" aria-expanded="false"
+                aria-controls="stats-panel">
+          <!-- bi-bar-chart -->
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M4 11H2v3h2zm5-4H7v7h2zm5-5v12h-2V2zm-2-1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zM6 7a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm-5 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1z"/>
+          </svg>
+        </button>
         <button id="timings-open" class="icon-btn" type="button"
                 aria-label="Latence" title="Latence" aria-expanded="false"
                 aria-controls="timings-panel">
@@ -115,8 +123,9 @@
     </main>
     </div>
 
-    <!-- Historique : gardé en mémoire le temps de la session, jamais écrit
-         sur disque (même règle que l'audio). -->
+    <!-- Historique : conservé sur ce Mac (history.json, chmod 600) si le
+         réglage « Conserver l'historique » est actif, sinon en mémoire le
+         temps de la session. Jamais synchronisé. -->
     <aside class="history" aria-labelledby="history-title">
       <header class="history-head" data-tauri-drag-region>
         <h2 id="history-title">Historique</h2>
@@ -126,7 +135,10 @@
       <p id="history-empty" class="history-empty">
         Vos dictées de la session apparaîtront ici.
       </p>
-      <p class="history-foot note">Effacé à la fermeture de Plume.</p>
+      <div class="history-foot note">
+        <span id="history-foot-text">Effacé à la fermeture de Plume.</span>
+        <button id="history-clear" class="link-btn" type="button" disabled>Effacer</button>
+      </div>
     </aside>
     </div>
 
@@ -179,6 +191,21 @@
             <kbd>Échap</kbd> annule.
           </p>
           <p id="shortcut-error" class="note err-text" hidden></p>
+
+          <h3>Historique</h3>
+          <div class="card list">
+            <div class="row">
+              <label for="opt-history">Conserver l'historique</label>
+              <span class="switch">
+                <input type="checkbox" id="opt-history" data-opt="keep_history" />
+                <span class="knob" aria-hidden="true"></span>
+              </span>
+            </div>
+          </div>
+          <p class="note hint">
+            Les 200 dernières dictées restent sur ce Mac, lisibles par votre seul
+            compte, jamais synchronisées. Désactiver efface ce qui a été conservé.
+          </p>
 
           <h3>Nettoyage du texte</h3>
           <div class="card list">
@@ -303,6 +330,66 @@
             <div class="total"><dt>Total</dt><dd data-k="total_ms">–</dd></div>
           </dl>
           <p id="meta" class="note hint"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Statistiques : panneau ouvert par l'icône de graphique de l'en-tête.
+         Compteurs seulement, enregistrés sur la machine (stats.json). -->
+    <div id="stats-panel" class="panel" hidden>
+      <div class="panel-scrim" data-close></div>
+      <div class="panel-sheet" role="dialog" aria-modal="true"
+           aria-labelledby="stats-title">
+        <header class="panel-head" data-tauri-drag-region>
+          <h2 id="stats-title">Statistiques</h2>
+          <button id="stats-close" class="icon-btn" type="button"
+                  aria-label="Fermer les statistiques" title="Fermer">
+            <!-- bi-x-lg -->
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+              <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z"/>
+            </svg>
+          </button>
+        </header>
+
+        <div class="panel-body">
+          <p class="stat-kicker">Temps gagné aujourd'hui</p>
+          <p id="stats-saved-today" class="stat-hero">0 min</p>
+          <p id="stats-saved-note" class="note stat-hero-note"></p>
+
+          <h3>Aujourd'hui</h3>
+          <dl class="timings">
+            <div><dt>Mots dictés</dt><dd id="stats-today-words">0</dd></div>
+            <div><dt>Dictées</dt><dd id="stats-today-dictations">0</dd></div>
+            <div><dt>Latence moyenne</dt><dd id="stats-today-latency">–</dd></div>
+          </dl>
+
+          <h3 id="stats-week-title">7 derniers jours</h3>
+          <figure class="bars-fig">
+            <div id="stats-bars" class="bars" role="list"
+                 aria-labelledby="stats-week-title"></div>
+          </figure>
+          <dl class="timings">
+            <div><dt>Mots</dt><dd id="stats-week-words">0</dd></div>
+            <div><dt>Temps gagné</dt><dd id="stats-week-saved">0 min</dd></div>
+            <div><dt>Série</dt><dd id="stats-streak">0 jour</dd></div>
+          </dl>
+
+          <h3>Depuis le début</h3>
+          <dl class="timings">
+            <div><dt>Mots</dt><dd id="stats-all-words">0</dd></div>
+            <div><dt>Temps gagné</dt><dd id="stats-all-saved">0 min</dd></div>
+            <div><dt>Collées au curseur</dt><dd id="stats-all-pasted">–</dd></div>
+            <div class="total"><dt>Reformulations écartées par la vérification</dt><dd id="stats-all-rejected">–</dd></div>
+          </dl>
+
+          <p id="stats-since" class="note hint"></p>
+          <p class="note hint">
+            Compteurs seulement, jamais le texte dicté. Enregistrés sur ce Mac,
+            dans <code>stats.json</code>.
+          </p>
+          <p class="stats-actions">
+            <button id="stats-reset" type="button">Remettre à zéro</button>
+          </p>
         </div>
       </div>
     </div>
