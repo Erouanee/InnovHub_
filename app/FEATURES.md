@@ -16,8 +16,8 @@ prochains développements.
 | Plateforme | macOS 13+, Apple Silicon (référence M5) |
 | Pile | Tauri 2, Rust, TypeScript, whisper.cpp (Metal) ; site en HTML statique |
 | Code | ~6 000 lignes, 18 modules Rust |
-| Tests | 107 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
-| Dernière mise à jour | 4 décembre 2026 |
+| Tests | 111 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
+| Dernière mise à jour | 22 décembre 2026 |
 
 **Légende des statuts**
 
@@ -101,11 +101,16 @@ d'inventer** : c'est ce qui permet de l'activer par défaut sans vérification.
 ### MAJ-06 — Profils métier ✅
 
 Un profil porte un **lexique** de corrections sûres, appliquées même sans modèle
-de langue, et une **consigne** de reformulation. Trois profils fournis et
+de langue, et une **consigne** de reformulation. Six profils fournis et
 modifiables dans `profiles.json` : `general`, `email_pro` (RDV, PJ, CV,
-Cordialement), `medical` (Doliprane, Dafalgan, ECG, IRM, NFS, CRP, TSH…). Le
-profil se change depuis la barre des menus ou la fenêtre de résultat, sans
-redémarrage.
+Cordialement), `medical` (Doliprane, Dafalgan, ECG, IRM, NFS, CRP, TSH…),
+`legal` (Code civil, Cour de cassation, Conseil d'État, RGPD, CNIL…), `meeting`
+(une idée par ligne en tirets ; OK, KPI, OKR, Q1–Q4…) et `tech` (API, JSON, SQL,
+GitHub, TypeScript, macOS…). Le lexique traverse les articles élidés
+(« l'irm » → « l'IRM »). Un `profiles.json` créé par une version antérieure
+reçoit au lancement les profils fournis qui lui manquent, sans que les profils
+édités à la main soient modifiés. Le profil se change depuis la barre des menus ou
+la fenêtre de résultat, sans redémarrage.
 
 ### MAJ-07 — Reformulation par modèle de langue 🟡
 
@@ -251,7 +256,7 @@ ouvre directement le bon panneau des Réglages Système), erreur de dictée.
 
 - **CI** (`.github/workflows/ci.yml`) : à chaque pull request et push sur `main`
   qui touche `app/`, build de l'interface (`tsc` + vite) sur Linux, puis
-  `clippy -D warnings` et les 107 tests sur macOS Apple Silicon, `target/` en
+  `clippy -D warnings` et les 111 tests sur macOS Apple Silicon, `target/` en
   cache. Le SDK du runner remplace celui figé pour la machine de dev.
 - **CD de la landing page** (`pages.yml`) : `webApp/` publiée sur GitHub Pages à
   chaque push sur `main` qui la touche.
@@ -384,13 +389,13 @@ devient MIN-70 et MIN-71).*
 
 ### Qualité et tests
 
-**107 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
+**111 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
 sans interface. C'est ce qui permet de refactoriser sans peur et de vérifier une
 régression en moins d'une seconde.
 
 | # | Fonctionnalité | Statut |
 |---|---|---|
-| MIN-54 | Suite de 107 tests unitaires, lancée par `npm test` | ✅ |
+| MIN-54 | Suite de 111 tests unitaires, lancée par `npm test` | ✅ |
 | MIN-55 | Toute la logique métier en fonctions pures (`text`, `punctuation`, `format`, `profiles`, `fidelity`) : ni I/O ni état, donc testable sans matériel | ✅ |
 | MIN-56 | Faux sidecars en test : un sidecar mort, muet ou bavard est éprouvé sans lancer de modèle de langue | ✅ |
 | MIN-57 | Les pièges rencontrés sont verrouillés par un test (`audio_ctx_never_drops_below_the_floor`), pas seulement documentés | ✅ |
@@ -409,13 +414,13 @@ régression en moins d'une seconde.
 | `audio` | 11 | mixage mono, rééchantillonnage, VAD, silence numérique |
 | `settings` | 10 | chargement, validation, écriture, rétrocompatibilité phase 1 |
 | `punctuation` | 10 | ponctuation dictée et gardes anti-faux-positifs |
-| `profiles` | 10 | profils, lexiques, `profiles.json` |
+| `profiles` | 14 | six profils, lexiques, élisions, `profiles.json` et sa mise à niveau |
 | `llm` | 8 | protocole, délais, sidecar mort ou muet |
 | `stt` | 6 | `audio_ctx`, filtre d'hallucinations, comptage de mots |
 | `text` | 5 | repliage casse/accents, nombres en lettres |
 | `dictation` | 5 | machine à états push-to-talk / toggle |
 | `inject` | 4 | logique sans effet de bord (pas de collage réel en test) |
-| **Total** | **107** | |
+| **Total** | **111** | |
 
 **Limites assumées de la couverture :** aucun test automatisé ne couvre la capture
 micro, le collage réel, la barre des menus ni les fenêtres — ces quatre couches
@@ -489,7 +494,6 @@ l'affichage :
 | IDEA-02 | Enrichissement des gardes anti-faux-positifs de ponctuation à partir de vraies dictées |
 | IDEA-03 | Commandes d'édition à la voix (« corrige le dernier mot », « efface la phrase ») |
 | IDEA-04 | Dictée multilingue ou détection automatique de langue |
-| IDEA-05 | Profils supplémentaires (juridique, technique, notes de réunion) |
 | IDEA-06 | Portage Windows / Linux (la couche injection est entièrement spécifique à macOS) |
 | IDEA-07 | Historique conservé d'une session à l'autre, sur disque et local, avec un bouton pour l'effacer (aujourd'hui : mémoire seule, MAJ-13) |
 

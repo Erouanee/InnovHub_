@@ -8,7 +8,8 @@
 //! - un **prompt**, utilisé seulement si la reformulation LLM est activée.
 //!
 //! Le fichier `profiles.json` est créé avec ces valeurs au premier lancement et
-//! destiné à être édité à la main.
+//! destiné à être édité à la main. Un profil fourni par une version plus récente
+//! y est ajouté au chargement suivant, sans toucher aux profils existants.
 
 use std::fs;
 use std::io;
@@ -89,6 +90,20 @@ les posologies, dosages, unités, constantes et noms de médicaments. N'ajoute a
 interprétation et aucune donnée absente du texte. N'utilise une abréviation médicale que si elle est \
 déjà présente dans le texte.";
 
+const STYLE_LEGAL: &str = "Mets le texte en forme de rédaction juridique : phrases complètes, \
+registre soutenu, vocabulaire juridique conservé à l'identique. Conserve mot pour mot les références \
+d'articles, de textes, de décisions et de juridictions, ainsi que les montants, délais et dates. \
+N'ajoute aucune qualification juridique, aucune référence et aucune conclusion absentes du texte.";
+
+const STYLE_MEETING: &str = "Mets le texte en forme de compte rendu de réunion : une idée par ligne, \
+chaque ligne précédée d'un tiret, dans l'ordre d'origine. Phrases courtes au style télégraphique \
+autorisé. Ne crée ni titre, ni rubrique, ni responsable, ni échéance, ni décision absents du texte.";
+
+const STYLE_TECH: &str = "Mets le texte en forme de note technique claire. Conserve tels quels les \
+noms de fonctions, de variables, de fichiers, de commandes, les numéros de version et le jargon \
+anglais : ne les traduis pas et n'en change pas la casse. N'ajoute aucune explication, aucun exemple \
+de code et aucune étape absents du texte.";
+
 fn prompt(style: &str) -> String {
     format!("{PROMPT_COMMON}\n{style}")
 }
@@ -124,6 +139,72 @@ impl Default for ProfileSet {
                         r("nfs", "NFS"),
                         r("crp", "CRP"),
                         r("tsh", "TSH"),
+                    ],
+                },
+                Profile {
+                    id: "legal".into(),
+                    label: "Juridique".into(),
+                    prompt: prompt(STYLE_LEGAL),
+                    lexicon: vec![
+                        r("code civil", "Code civil"),
+                        r("code pénal", "Code pénal"),
+                        r("code du travail", "Code du travail"),
+                        r("code de commerce", "Code de commerce"),
+                        r("cour de cassation", "Cour de cassation"),
+                        r("cour d'appel", "cour d'appel"),
+                        r("conseil d'état", "Conseil d'État"),
+                        r("conseil constitutionnel", "Conseil constitutionnel"),
+                        r("tribunal judiciaire", "tribunal judiciaire"),
+                        r("rgpd", "RGPD"),
+                        r("cnil", "CNIL"),
+                        r("cedh", "CEDH"),
+                        r("sarl", "SARL"),
+                        r("urssaf", "Urssaf"),
+                    ],
+                },
+                Profile {
+                    id: "meeting".into(),
+                    label: "Compte rendu de réunion".into(),
+                    prompt: prompt(STYLE_MEETING),
+                    lexicon: vec![
+                        r("ok", "OK"),
+                        r("kpi", "KPI"),
+                        r("okr", "OKR"),
+                        r("rh", "RH"),
+                        r("asap", "ASAP"),
+                        r("q1", "Q1"),
+                        r("q2", "Q2"),
+                        r("q3", "Q3"),
+                        r("q4", "Q4"),
+                    ],
+                },
+                Profile {
+                    id: "tech".into(),
+                    label: "Note technique".into(),
+                    prompt: prompt(STYLE_TECH),
+                    lexicon: vec![
+                        r("api", "API"),
+                        r("json", "JSON"),
+                        r("sql", "SQL"),
+                        r("html", "HTML"),
+                        r("css", "CSS"),
+                        r("url", "URL"),
+                        r("http", "HTTP"),
+                        r("https", "HTTPS"),
+                        r("ssh", "SSH"),
+                        r("cpu", "CPU"),
+                        r("gpu", "GPU"),
+                        r("sdk", "SDK"),
+                        r("github", "GitHub"),
+                        r("javascript", "JavaScript"),
+                        r("typescript", "TypeScript"),
+                        r("python", "Python"),
+                        r("docker", "Docker"),
+                        r("kubernetes", "Kubernetes"),
+                        r("postgresql", "PostgreSQL"),
+                        r("linux", "Linux"),
+                        r("macos", "macOS"),
+                        r("ios", "iOS"),
                     ],
                 },
             ],
@@ -164,11 +245,36 @@ impl ProfileSet {
         self.profiles.iter().any(|p| p.id == id)
     }
 
+    /// Ajoute à la fin les profils fournis dont l'identifiant est absent.
+    /// Les profils déjà présents, même modifiés à la main, ne sont pas touchés.
+    /// Renvoie `true` si la liste a changé.
+    ///
+    /// Contrepartie assumée : un profil fourni que l'utilisateur a supprimé du
+    /// fichier revient au lancement suivant.
+    pub fn add_missing_defaults(&mut self) -> bool {
+        let missing: Vec<Profile> = Self::default()
+            .profiles
+            .into_iter()
+            .filter(|d| !self.contains(&d.id))
+            .collect();
+        let changed = !missing.is_empty();
+        self.profiles.extend(missing);
+        changed
+    }
+
     pub fn load_or_create(dir: &Path) -> Result<Self, ProfileError> {
         let path = dir.join(PROFILES_FILE);
         let set = match fs::read_to_string(&path) {
-            Ok(raw) => serde_json::from_str::<Self>(&raw)
-                .map_err(|source| ProfileError::Parse { path: path.clone(), source })?,
+            Ok(raw) => {
+                let mut set = serde_json::from_str::<Self>(&raw)
+                    .map_err(|source| ProfileError::Parse { path: path.clone(), source })?;
+                // Valider avant d'écrire : un fichier invalide ne doit pas être réécrit.
+                set.validate()?;
+                if set.add_missing_defaults() {
+                    set.save(dir)?;
+                }
+                set
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 let defaults = Self::default();
                 defaults.save(dir)?;
@@ -216,21 +322,27 @@ pub fn apply_lexicon(text: &str, lexicon: &[Replacement]) -> String {
         let mut out: Vec<String> = Vec::with_capacity(tokens.len());
         let mut i = 0usize;
         while i < tokens.len() {
+            // Le mot tel quel, puis sans son article élidé : « l'irm » → « irm ».
+            let elided = split_elision(tokens[i]);
             let mut matched = None;
-            for len in (1..=longest.min(tokens.len() - i)).rev() {
-                let window = &folded[i..i + len];
-                if let Some((_, to)) = entries
-                    .iter()
-                    .find(|(from, _)| from.len() == len && from.iter().zip(window).all(|(a, b)| a == b))
-                {
-                    matched = Some((len, *to));
-                    break;
+            'search: for (first, elision) in [(folded[i].clone(), ""), elided.map_or((String::new(), ""), |(e, rest)| (fold(rest), e))] {
+                if first.is_empty() {
+                    continue;
+                }
+                for len in (1..=longest.min(tokens.len() - i)).rev() {
+                    let window = &folded[i + 1..i + len];
+                    if let Some((_, to)) = entries.iter().find(|(from, _)| {
+                        from.len() == len && from[0] == first && from[1..].iter().zip(window).all(|(a, b)| a == b)
+                    }) {
+                        matched = Some((len, *to, elision));
+                        break 'search;
+                    }
                 }
             }
             match matched {
-                Some((len, to)) => {
+                Some((len, to, elision)) => {
                     // « doliprane. » garde son point, « (ecg » sa parenthèse.
-                    let prefix = leading_marks(tokens[i]);
+                    let prefix = if elision.is_empty() { leading_marks(tokens[i]) } else { elision };
                     let suffix = trailing_marks(tokens[i + len - 1]);
                     out.push(format!("{prefix}{to}{suffix}"));
                     i += len;
@@ -244,6 +356,21 @@ pub fn apply_lexicon(text: &str, lexicon: &[Replacement]) -> String {
         lines.push(out.join(" "));
     }
     lines.join("\n")
+}
+
+/// Sépare un article ou pronom élidé du mot qui le suit : « l'irm » donne
+/// `("l'", "irm")`, « (qu'il » donne `("(qu'", "il")`. Ponctuation d'ouverture
+/// et apostrophe typographique restent dans la première partie, telles quelles.
+fn split_elision(token: &str) -> Option<(&str, &str)> {
+    const ELISIONS: [&str; 12] =
+        ["l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu"];
+    let start = leading_marks(token).len();
+    let (pos, apostrophe) = token[start..].char_indices().find(|&(_, c)| c == '\'' || c == '\u{2019}')?;
+    let head = &token[start..start + pos];
+    let cut = start + pos + apostrophe.len_utf8();
+    let rest = &token[cut..];
+    let is_elision = ELISIONS.iter().any(|e| head.eq_ignore_ascii_case(e));
+    (is_elision && rest.chars().next().is_some_and(char::is_alphanumeric)).then(|| (&token[..cut], rest))
 }
 
 fn is_edge(c: char) -> bool {
@@ -276,10 +403,10 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_valid_and_include_the_three_profiles() {
+    fn defaults_are_valid_and_include_every_profile() {
         let set = ProfileSet::default();
         assert!(set.validate().is_ok());
-        for id in ["general", "email_pro", "medical"] {
+        for id in ["general", "email_pro", "medical", "legal", "meeting", "tech"] {
             assert!(set.contains(id), "profil manquant : {id}");
         }
     }
@@ -316,6 +443,52 @@ mod tests {
     }
 
     #[test]
+    fn older_file_gains_new_profiles_and_keeps_user_edits() {
+        let dir = temp_dir("upgrade");
+        let edited = Profile { label: "Mon profil".into(), ..Profile::default() };
+        let old = ProfileSet { profiles: vec![edited.clone()] };
+        old.save(&dir).expect("écriture");
+
+        let set = ProfileSet::load_or_create(&dir).expect("chargement");
+        assert_eq!(set.profiles[0], edited, "le profil édité doit rester tel quel");
+        for id in ["email_pro", "medical", "legal", "meeting", "tech"] {
+            assert!(set.contains(id), "profil non ajouté : {id}");
+        }
+        // Le fichier complété est réécrit, et le recharger ne change plus rien.
+        assert_eq!(ProfileSet::load_or_create(&dir).expect("relecture"), set);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn complete_file_is_left_unchanged() {
+        let mut set = ProfileSet::default();
+        assert!(!set.add_missing_defaults());
+        assert_eq!(set, ProfileSet::default());
+    }
+
+    #[test]
+    fn new_lexicons_fix_terms_without_touching_ordinary_words() {
+        let set = ProfileSet::default();
+        let legal = &set.get("legal").lexicon;
+        assert_eq!(
+            apply_lexicon("selon l'article 1240 du code civil et le rgpd", legal),
+            "selon l'article 1240 du Code civil et le RGPD"
+        );
+        assert_eq!(apply_lexicon("le conseil d'état a statué", legal), "le Conseil d'État a statué");
+        let tech = &set.get("tech").lexicon;
+        assert_eq!(
+            apply_lexicon("appeler l'api en json depuis typescript", tech),
+            "appeler l'API en JSON depuis TypeScript"
+        );
+        let meeting = &set.get("meeting").lexicon;
+        assert_eq!(apply_lexicon("ok pour les kpi du q3", meeting), "OK pour les KPI du Q3");
+        // Aucun mot courant du français ne doit être réécrit.
+        for lex in [legal, tech, meeting] {
+            assert_eq!(apply_lexicon("le roi a fait un code de cas", lex), "le roi a fait un code de cas");
+        }
+    }
+
+    #[test]
     fn lexicon_is_case_and_accent_insensitive() {
         let lex = vec![r("doliprane", "Doliprane"), r("ecg", "ECG")];
         assert_eq!(apply_lexicon("prendre du Doliprane", &lex), "prendre du Doliprane");
@@ -336,6 +509,17 @@ mod tests {
         let lex = vec![r("bien cordialement", "Bien cordialement")];
         assert_eq!(apply_lexicon("bien cordialement", &lex), "Bien cordialement");
         assert_eq!(apply_lexicon("très bien", &lex), "très bien");
+    }
+
+    #[test]
+    fn lexicon_sees_through_elided_articles() {
+        let lex = vec![r("irm", "IRM"), r("api", "API"), r("conseil d'état", "Conseil d'État")];
+        assert_eq!(apply_lexicon("passer l'irm demain", &lex), "passer l'IRM demain");
+        assert_eq!(apply_lexicon("L\u{2019}api.", &lex), "L\u{2019}API.");
+        assert_eq!(apply_lexicon("(d'api)", &lex), "(d'API)");
+        assert_eq!(apply_lexicon("avis du conseil d'état", &lex), "avis du Conseil d'État");
+        assert_eq!(apply_lexicon("l'avis rendu", &lex), "l'avis rendu");
+        assert_eq!(apply_lexicon("aujourd'hui", &lex), "aujourd'hui");
     }
 
     #[test]
