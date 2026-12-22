@@ -12,11 +12,11 @@ prochains développements.
 
 | | |
 |---|---|
-| Version | MVP, phases 1 à 3 terminées, interface refondue, landing page |
+| Version | 0.9.0 bêta : phases 1 à 3, interface refondue, landing page, `.dmg` avec modèle embarqué |
 | Plateforme | macOS 13+, Apple Silicon (référence M5) |
 | Pile | Tauri 2, Rust, TypeScript, whisper.cpp (Metal) ; site en HTML statique |
 | Code | ~6 700 lignes, 19 modules Rust |
-| Tests | 141 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
+| Tests | 144 tests unitaires (0 échec, 0,22 s), clippy silencieux, `tsc` strict, le tout rejoué en CI |
 | Dernière mise à jour | 22 décembre 2026 |
 
 **Légende des statuts**
@@ -270,17 +270,26 @@ ouvre directement le bon panneau des Réglages Système), erreur de dictée.
 
 - **CI** (`.github/workflows/ci.yml`) : à chaque pull request et push sur `main`
   qui touche `app/`, build de l'interface (`tsc` + vite) sur Linux, puis
-  `clippy -D warnings` et les 141 tests sur macOS Apple Silicon, `target/` en
+  `clippy -D warnings` et les 144 tests sur macOS Apple Silicon, `target/` en
   cache. Le SDK du runner remplace celui figé pour la machine de dev.
 - **CD de la landing page** (`pages.yml`) : `webApp/` publiée sur GitHub Pages à
   chaque push sur `main` qui la touche.
 - **Build release** (`scripts/build-app.sh --release --install`) : bundle,
   signature à identifiant **stable**, copie dans `/Applications` — sans quoi
   macOS révoque l'autorisation Accessibilité à chaque build.
+- **Distribution** (`scripts/build-app.sh --dmg`) : `release/Plume-0.9.0.dmg`
+  (~515 Mo), **modèle Whisper embarqué** dans `Contents/Resources/models/`
+  après vérification SHA-256, raccourci vers Applications, `Lisez-moi.txt` qui
+  explique la première ouverture d'une app non notarisée. L'app cherche le
+  modèle chez l'utilisateur, puis dans ses ressources (`stt::locate_model`) :
+  une app installée n'a jamais besoin du réseau. Vérifié en lançant l'app depuis
+  l'image montée avec un dossier personnel vierge : modèle embarqué retenu et
+  chargé.
 
-*Pourquoi 🟡 :* GitHub Pages n'est pas encore activé sur le dépôt (Settings ›
-Pages › Source : GitHub Actions), et `cargo fmt --check` n'est pas dans la CI
-tant que le code n'a pas été reformaté.
+*Pourquoi 🟡 :* l'app n'est ni signée Developer ID ni notarisée (programme
+Apple payant), donc macOS bloque sa première ouverture ; `cargo fmt --check`
+n'est pas dans la CI tant que le code n'a pas été reformaté. GitHub Pages est
+activé et la landing page publiée.
 
 ### MAJ-22 — « Zéro réseau » vérifié automatiquement ✅
 
@@ -445,13 +454,13 @@ devient MIN-70 et MIN-71).*
 
 ### Qualité et tests
 
-**141 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
+**144 tests unitaires, 0 échec, exécutés en 0,22 s** — sans micro, sans modèle,
 sans interface. C'est ce qui permet de refactoriser sans peur et de vérifier une
 régression en moins d'une seconde.
 
 | # | Fonctionnalité | Statut |
 |---|---|---|
-| MIN-54 | Suite de 141 tests unitaires, lancée par `npm test` | ✅ |
+| MIN-54 | Suite de 144 tests unitaires, lancée par `npm test` | ✅ |
 | MIN-55 | Toute la logique métier en fonctions pures (`text`, `punctuation`, `format`, `profiles`, `fidelity`) : ni I/O ni état, donc testable sans matériel | ✅ |
 | MIN-56 | Faux sidecars en test : un sidecar mort, muet ou bavard est éprouvé sans lancer de modèle de langue | ✅ |
 | MIN-57 | Les pièges rencontrés sont verrouillés par un test (`audio_ctx_never_drops_below_the_floor`), pas seulement documentés | ✅ |
@@ -473,14 +482,14 @@ régression en moins d'une seconde.
 | `punctuation` | 10 | ponctuation dictée et gardes anti-faux-positifs |
 | `profiles` | 16 | six profils, lexiques, élisions, `profiles.json` et sa mise à niveau |
 | `llm` | 8 | protocole, délais, sidecar mort ou muet |
-| `stt` | 6 | `audio_ctx`, filtre d'hallucinations, comptage de mots |
+| `stt` | 9 | `audio_ctx`, filtre d'hallucinations, comptage de mots, emplacement du modèle |
 | `text` | 5 | repliage casse/accents, nombres en lettres |
 | `dictation` | 5 | machine à états push-to-talk / toggle |
 | `inject` | 6 | logique sans effet de bord, marqueurs d'historique (pas de collage réel en test) |
 | `stats` | 13 | dates locales, temps gagné, série, fichier corrompu, aucun texte enregistré |
 | `history` | 7 | ordre, plafond, identifiants, fichier en `600`, fichier corrompu, effacement |
 | `zero_network` | 6 | sources, dépendances compilées, CSP, permissions (test d'intégration) |
-| **Total** | **141** | |
+| **Total** | **144** | |
 
 **Limites assumées de la couverture :** aucun test automatisé ne couvre la capture
 micro, le collage réel, la barre des menus ni les fenêtres — ces quatre couches
@@ -538,7 +547,7 @@ l'affichage :
 
 | # | Sujet | Statut |
 |---|---|---|
-| TODO-11 | Installeur `.dmg`, signature Developer ID, notarisation (règle aussi le rappel d'autorisation à chaque recompilation) | ⬜ |
+| TODO-11 | Signature Developer ID et notarisation (règle aussi le rappel d'autorisation à chaque recompilation). Le `.dmg` avec modèle embarqué est fait (MAJ-20) | 🟡 |
 | TODO-12 | Optimisation de la latence de bout en bout | ⬜ |
 | TODO-13 | Intégration continue : tests, clippy et build front à chaque push (`.github/workflows/ci.yml`, macOS Apple Silicon) ; landing page publiée sur GitHub Pages (`pages.yml`). Reste : activer Pages sur le dépôt, et `cargo fmt --check` une fois le code reformaté | 🟡 |
 | TODO-14 | Test d'intégration bout en bout (WAV en entrée → texte injecté), sans micro | ⬜ |
