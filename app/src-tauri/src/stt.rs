@@ -1,6 +1,6 @@
 //! Transcription locale via whisper.cpp (Metal sur Apple Silicon).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState};
@@ -15,6 +15,27 @@ pub enum SttError {
     Load(String),
     #[error("échec de la transcription : {0}")]
     Inference(String),
+}
+
+/// Où chercher le modèle, par ordre de préférence :
+///
+/// 1. le dossier de données de l'utilisateur (`…/com.erouanee.dictee/models/`),
+///    où `download-model.sh` dépose un modèle, éventuellement plus récent ou
+///    plus léger que celui fourni ;
+/// 2. les ressources de l'app (`Plume.app/Contents/Resources/models/`), où le
+///    `.dmg` embarque le modèle : une app installée n'a jamais besoin du réseau.
+///
+/// Aucun des deux présent : le chemin utilisateur est renvoyé, c'est lui que
+/// le message « modèle absent » doit indiquer.
+pub fn locate_model(name: &str, user_dir: &Path, bundled_dir: Option<&Path>) -> PathBuf {
+    let user = user_dir.join(name);
+    if user.is_file() {
+        return user;
+    }
+    match bundled_dir.map(|d| d.join(name)) {
+        Some(bundled) if bundled.is_file() => bundled,
+        _ => user,
+    }
 }
 
 pub struct Transcriber {
@@ -149,6 +170,37 @@ pub fn word_count(text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn dirs(name: &str) -> (PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("dictee-locate-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (user, bundled) = (root.join("user"), root.join("bundled"));
+        std::fs::create_dir_all(&user).expect("dossier");
+        std::fs::create_dir_all(&bundled).expect("dossier");
+        (user, bundled)
+    }
+
+    #[test]
+    fn user_model_wins_over_the_bundled_one() {
+        let (user, bundled) = dirs("both");
+        std::fs::write(user.join("m.bin"), "u").expect("écriture");
+        std::fs::write(bundled.join("m.bin"), "b").expect("écriture");
+        assert_eq!(locate_model("m.bin", &user, Some(&bundled)), user.join("m.bin"));
+    }
+
+    #[test]
+    fn bundled_model_is_used_when_the_user_has_none() {
+        let (user, bundled) = dirs("bundled");
+        std::fs::write(bundled.join("m.bin"), "b").expect("écriture");
+        assert_eq!(locate_model("m.bin", &user, Some(&bundled)), bundled.join("m.bin"));
+    }
+
+    #[test]
+    fn missing_everywhere_points_to_the_user_folder() {
+        let (user, bundled) = dirs("none");
+        assert_eq!(locate_model("m.bin", &user, Some(&bundled)), user.join("m.bin"));
+        assert_eq!(locate_model("m.bin", &user, None), user.join("m.bin"));
+    }
 
     #[test]
     fn collapses_whitespace_between_segments() {

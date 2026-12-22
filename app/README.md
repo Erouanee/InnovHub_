@@ -43,7 +43,7 @@ brew install cmake node rust    # ou rustup
 npm install
 ./scripts/download-model.sh           # une seule fois : ~550 Mo, vérifié par SHA-256
 npm run tauri dev                     # développement (rechargement à chaud du front)
-npm test                              # tests unitaires Rust (107)
+npm test                              # tests Rust (144, dont 6 « zéro réseau »)
 ```
 
 `./scripts/download-model.sh small` installe un modèle plus léger (~180 Mo, qualité
@@ -62,6 +62,26 @@ depuis Spotlight : les répertoires de build ne sont pas indexés.
 Sans `--install`, le `.app` reste dans `src-tauri/target/<profil>/bundle/macos/`.
 Sans `--release`, le build est en debug — utilisable, car les dépendances lourdes
 (whisper.cpp, DSP) sont déjà compilées en `opt-level = 3`, mais plus lent.
+
+Le modèle Whisper est **embarqué** dans l'app (`Contents/Resources/models/`),
+après vérification de son SHA-256 et par clonage APFS, donc sans recopie. L'app
+le prend en dernier recours : un modèle présent dans le dossier de données de
+l'utilisateur reste prioritaire. `--no-model` construit l'app seule (11 Mo).
+
+### Fabriquer le `.dmg` à distribuer
+
+```bash
+./scripts/build-app.sh --dmg          # → release/Plume-<version>.dmg (~515 Mo)
+```
+
+L'image contient `Plume.app` avec son modèle, un raccourci vers Applications pour
+l'installer d'un glisser-déposer, et un `Lisez-moi.txt`. Le script affiche son
+SHA-256, à recopier dans les notes de version. Une app installée depuis ce `.dmg`
+n'a **jamais** besoin du réseau, pas même au premier lancement.
+
+Tant que l'app n'est pas signée Developer ID et notarisée, macOS bloque sa
+première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir
+quand même ». Le `Lisez-moi.txt` l'explique.
 
 Pourquoi passer par ce script plutôt que `npm run tauri build` : il force un
 identifiant de signature stable. Sans lui, `codesign` en invente un nouveau à

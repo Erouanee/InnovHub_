@@ -196,7 +196,12 @@ pub fn run() {
                 Ok(p) => (p, None),
                 Err(e) => (ProfileSet::default(), Some(format!("Profils ignorés : {e}"))),
             };
-            let model_path = data_dir.join("models").join(&settings.whisper_model);
+            // Le modèle de l'utilisateur d'abord, sinon celui embarqué dans
+            // l'app par le .dmg (voir `stt::locate_model`).
+            let bundled_models = app.path().resource_dir().ok().map(|d| d.join("models"));
+            let model_path =
+                stt::locate_model(&settings.whisper_model, &data_dir.join("models"), bundled_models.as_deref());
+            tracing::info!(model = %model_path.display(), "modèle retenu");
             // Des statistiques perdues ne valent pas une fenêtre d'erreur : on
             // repart de zéro et on le note dans le journal.
             let (stats, stats_warning) = StatsBook::load(&data_dir);
